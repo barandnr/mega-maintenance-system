@@ -17,6 +17,8 @@ Bu belge nihai onaylanmış mimari, resmî MEGA organizasyon yapısı veya uygul
 
 Bu belgede 5 iç rol adayı (IR-xx), 28 işlem izni adayı (IP-xx), 27 gelecekteki güvenlik test senaryosu (IT-xx) ve 12 açık karar (IK-xx) bulunur. Testler henüz çalıştırılmamıştır; gerçek veri kullanılmaz.
 
+[DOMAIN_DECISIONS.md](DOMAIN_DECISIONS.md) DD-01/DD-02/DD-07 çoklu firma, güncel/tarihsel erişim ve ortak gösterilebilir fiziksel envanter sınırlarını kesinleştirir; MEGA personelinin kapsamını genişletmez. DD-06 gereği sürümü yalnız ilgili işlem ve terminale açık yetkili MEGA personeli uygun dayanakla doğrular; doğrulayan/zaman/dayanak izlenebilir olmalıdır. Müşteri bunu yapamaz; IP-20 tek başına doğrulama izni sayılmaz. Doğrulama izninin katalog adı ve rol eşleştirmesi IK-06 kapsamında hâlâ öneri/onay bekler; otomatik doğrulama onaylanmamıştır.
+
 ## 2. MEGA iç personel rol adayları
 
 Beş rol kullanıcı tarafından değerlendirilmek üzere önerilmiştir; gerçek unvanları, departmanları veya yetki dağılımını temsil ettikleri kabul edilmez. Bir rolün adı tek başına işlem veya veri erişimi sağlamaz.
@@ -119,7 +121,7 @@ Bir personelin çoklu müşteri/terminal atamaları açık ve izlenebilir olmal�
 
 ### 5.1. Müşteri modelinin korunması
 
-AUTHORIZATION_MODEL.md AM-01–AM-04 sınırları korunur: terminal müdürü ve çalışanı yalnızca kendi terminaline erişir; müdür yalnızca güvenli ve kendisine devredilebilir izinleri kendi terminalindeki çalışana verebilir/kaldırabilir. Çalışan yetki veremez. Gelecekte firma üst yöneticisi yalnızca kendi firmasının yetkili terminallerini görür; başka firmalara erişemez.
+AUTHORIZATION_MODEL.md AM-01–AM-04 sınırları korunur: müdür ve çalışan kendi terminaline erişir; müdür çalışan izinlerini AM-03 sınırında yönetir, çalışan yetki veremez. Gelecekte firma üst yöneticisi kendi firmasının yetkili terminallerini görür; başka firmanın özel kayıtlarına erişemez. DD-07 ortak fiziksel envanter okuması özel servis/yazılım/kanıt/iç not paylaşımı değildir ve düzenleme sağlamaz. Firma ayrıldığında güncel erişim kapanır; DD-02'deki kendi tarihsel kayıt + ayrıca görüntüleme yetkisi yolu ayrı kalır.
 
 Müşteri hesapları iç rol veya IP-xx iç izinlerini alamaz (T8). Müşteri müdürünün devir API'si iç izin kataloğunu hedefleyemez. İç yönetim API'si de müşteri hesabını iç personel rolüne yükseltemez. Aynı gerçek kişinin hem müşteri hem personel sorumluluğu varsa kimlik/hesap ayrımı IK-09 ile kararlaştırılır; müşteri hesabına iç rol ekleyerek çözülmez. Müşteri bağlamına iç personel yetkileri taşınmaz. Bu sınır, önceki belgedeki AK-02 açık sorusunun bu görevde belirlenen güvenlik çerçevesidir; kaynak belge değiştirilmez.
 
@@ -263,7 +265,7 @@ Tüm IK-xx satırları **Belirsiz / bilgi gerekli** durumundadır. Yanlarındaki
 | IK-03 | İç notları hangi personel rolleri okuyacak/yazacak? Yazarın sonradan okuma ve düzenleme hakkı nedir? | IP-12/IP-13'ü ayrı onayla; herhangi bir role varsayılan iç not izni verme |
 | IK-04 | Müşteri hesabı açma, firmaya/terminale bağlama ve müdür atama yetkisi kimde olacak? Hangi hedeflerde? | IP-14/IP-15 ve hedef yönetim sınırını ayrı incele; sistem yöneticisi rol adından otomatik yetki türetme |
 | IK-05 | Birden fazla iç rolün izinleri nasıl birleşecek? Açık ret, çelişen roller ve çoklu kaynak kaldırma nasıl işleyecek? | İzin-kapsam bağını koru, çapraz birleşim yapma; ret/görev ayrılığı kuralı onaylanana kadar yeni birleşik hak açma |
-| IK-06 | Beş aday rol ve IP-01–IP-28 eşleştirmeleri kabul ediliyor mu? Hangi gruplar daha küçük izinlere ayrılacak? Oluşturma/düzenleme sırasında gerekli alan gösterimi ve bağımsız görüntüleme izinleri nasıl uygulanacak? | Tüm matrisi kullanıcıyla incele; P-xx müşteri izinleriyle iç izinleri birbirine dönüştürme |
+| IK-06 | Beş aday rol ve IP-01–IP-28 eşleştirmeleri kabul ediliyor mu? Hangi gruplar ayrılacak? Alan gösterimi ve DD-06 sürüm doğrulamasının ayrı işlem izni/rol eşleştirmesi nasıl olacak? | Matris hâlâ öneridir; DD-06'nın açık yetkili MEGA, uygun dayanak ve doğrulayan/zaman/dayanak kuralı kesindir; IP-20 otomatik doğrulama yetkisi değildir |
 | IK-07 | İç yetkiyi kim verecek/kaldıracak? İlk yönetici, kendine atama, bağımsız onay ve yetki verenin iptali nasıl yönetilecek? | Yönetim sınırı ve görev ayrılığı önerisi; otomatik sınırsız yönetici veya kontrolsüz devir zinciri yok |
 | IK-08 | Kaldırma, toplu değişiklik ve devam eden işlemlerin yarış/tutarlılık politikası ne olacak? | Yeni istekte güncel yetki; kısmi sonucu açık göster; kaldırılmış hakla yazma kesinleşmesini önle |
 | IK-09 | İç kimlik doğrulama, oturum, hesap pasifleştirme ve aynı kişinin müşteri/personel hesap ayrımı nasıl yapılacak? | Teknoloji seçilmedi; müşteri hesabına iç rol ekleme; eski oturumla yetkiyi sürdürme |

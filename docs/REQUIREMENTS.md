@@ -13,6 +13,8 @@
 
 Bu belge bir uygulama, veritabanı şeması veya mimari tasarım değildir. Kullanıcının belirttiği ihtiyaçlar da nihai kapsam onayına tabidir. Aşağıdaki kabul kriterleri, ihtiyaçların doğrulanması için taslak ölçütlerdir; ayrıntı ekleyen kriterler ayrıca incelenmelidir. Belirsiz iş kuralları için karar verilmeden ilgili geliştirme başlatılmamalıdır.
 
+İstisna: [DOMAIN_DECISIONS.md](DOMAIN_DECISIONS.md) içindeki DD-01–DD-07 kullanıcı tarafından kabul edilmiştir. Aşağıdaki ilgili gereksinimler bu kararlarla birlikte okunur; kalan alanlar, teknik yöntemler ve rol/izin eşleştirmeleri hâlâ onay bekler.
+
 ### 1.1. Kaynak ve durum gösterimi
 
 - **K01–K17:** Bu görevin kullanıcı mesajındaki, aynı numaralı 17 ihtiyaç maddesi.
@@ -106,7 +108,7 @@ Senaryolar ihtiyaçların okunmasını kolaylaştırır; ayrıntılı kabul krit
 | ID | Açıklama | Test edilebilir taslak kabul kriteri | Kaynak / durum |
 | --- | --- | --- | --- |
 | F-001 | MEGA iç personeli ve dış müşterilerin erişimi yetkiye göre ayrılmalı | Onaylanan yetki matrisiyle aynı işlem için izinli kullanıcı başarılı olur; yetkisiz kullanıcı arayüzden ve doğrudan arka uç isteğiyle işlem yapamaz. Matris Q-01'e bağlıdır | K01 / Kullanıcı tarafından belirtilmiş |
-| F-002 | Müşteri bazında veri erişimi arka uçta izole edilmeli | Sentetik Müşteri A kullanıcısı Müşteri B kaydının kimliğini doğrudan gönderdiğinde veriyi okuyamaz veya değiştiremez; listeleme de B verisini döndürmez | K13, A / Kullanıcı tarafından belirtilmiş |
+| F-002 | Müşteri bazında özel kayıtlar arka uçta izole edilmeli | A kullanıcısı B'nin özel kaydını okuyamaz/değiştiremez; listede de göremez. DD-07 koşullarında ortak terminalin gösterilebilir fiziksel envanteri okunabilir; bu, B özel kaydı veya yazma yetkisi sağlamaz. Ayrılan firmanın tarihsel erişimi yalnız DD-02 koşullarıyla mümkündür | K13, A, DD-02/DD-07 / Kullanıcı tarafından belirtilmiş |
 | F-003 | Aynı müşteri içindeki terminal yetkileri arka uçta uygulanmalı | Yalnızca Terminal A yetkisi bulunan kullanıcı Terminal B'nin envanter, talep, bakım ve çalışma kayıtlarını doğrudan istekle okuyamaz veya değiştiremez | K11, K13 / Kullanıcı tarafından belirtilmiş |
 
 ### 5.2. Müşteri, terminal ve konum
@@ -114,15 +116,15 @@ Senaryolar ihtiyaçların okunmasını kolaylaştırır; ayrıntılı kabul krit
 | ID | Açıklama | Test edilebilir taslak kabul kriteri | Kaynak / durum |
 | --- | --- | --- | --- |
 | F-004 | Müşteri kayıtları yönetilebilmeli | Yetkili kullanıcı sentetik müşteri oluşturur; kaydedilen, onaylanmış alanları tekrar açıp doğrular. Zorunlu alanlar Q-02 ile belirlenir | K02 / Kullanıcı tarafından belirtilmiş |
-| F-005 | Terminal kayıtları ve müşteriyle ilişkileri izlenebilmeli | İzin verilen ilişki modeli onaylandığında terminal oluşturulur; ilgili müşteri bağlamında bulunur ve yetki dışı müşteri bağlamında görünmez | K02 / Kullanıcı tarafından belirtilmiş |
+| F-005 | Terminal kayıtları ve müşteriyle ilişkileri izlenebilmeli | Aynı terminal birden fazla firmayla eşzamanlı aktif ilişkilendirilebilir; ilişki tek başına kullanıcı yetkisi vermez. Firma ayrılınca güncel erişim kapanır, izinli kendi tarihsel kayıt erişimi ayrı değerlendirilir; özel kayıtlar diğer firmaya açılmaz | K02, DD-01/DD-02/DD-07 / Kullanıcı tarafından belirtilmiş |
 | F-006 | Terminal konum ağacı ihtiyaca göre derinleştirilebilmeli | En az beş katmanlı sentetik bir ağaçta yeni alt konum eklenir ve tam üst konum yolu görüntülenir; çözüm sabit sayıda adlandırılmış katmana bağlı olmaz. Döngü ve terminal dışı üst konum engelleri ek öneridir, Q-03 ile değerlendirilir | K02 / Kullanıcı tarafından belirtilmiş |
 
 ### 5.3. Fiziksel ekipman envanteri
 
 | ID | Açıklama | Test edilebilir taslak kabul kriteri | Kaynak / durum |
 | --- | --- | --- | --- |
-| F-007 | Her fiziksel cihazın ayırt edilebilir kimliği, türü, üreticisi/modeli ve varsa seri numarası kaydedilebilmeli | İki sentetik cihaz ayrı kimliklerle geri çağrılır; seri numarası olmayan cihaz da kaydedilebilir. Alanların bilinmeme ve zorunluluk kuralları Q-04 ile netleştirilir; gerçek üretici/model kataloğu varsayılmaz | K03, S / Kullanıcı tarafından belirtilmiş |
-| F-008 | Cihazın kurulum konumu terminalin konum ağacıyla ilişkilendirilmeli | Yetkili kullanıcı cihazı bir konuma bağlar; cihazdan konum yolu, konumdan ilgili cihaz bulunur. Konumu bilinmeyen cihazların davranışı Q-04'e bağlıdır | K03 / Kullanıcı tarafından belirtilmiş |
+| F-007 | Her fiziksel cihazın ayırt edilebilir kimliği, türü, üreticisi/modeli ve varsa seri numarası kaydedilebilmeli | Kalıcı kimlik seriden bağımsızdır. Seri opsiyoneldir; bilinmiyor/mevcut değil desteklenir. Tekrarda gizlilik koruyan uyarı verilir, sırf tekrardan otomatik engel/birleştirme yapılmaz; başka müşterinin gizli cihaz kimliği/varlığı sızmaz. Diğer alanlar ve katalog Q-04'e bağlıdır | K03, S, DD-03 / Kullanıcı tarafından belirtilmiş |
+| F-008 | Cihazın kurulum konumu terminalin konum ağacıyla ilişkilendirilmeli | Aynı cihazda en fazla bir aktif kurulum konumu olabilir; çakışan yerleşim reddedilir. Taşımada kalıcı kimlik/geçmiş korunur. Sökülmüş/depo/bilinmeyen yer desteklenir; terminali bilinmeyen cihazın güvenli prosedürü Q-04/Q-05 ile netleştirilir | K03, DD-04 / Kullanıcı tarafından belirtilmiş |
 | F-009 | Cihaz yaşam döngüsü izlenebilmeli | Q-05 ile onaylanan yaşam döngüsü durumlarından birine geçiş yapıldığında cihazın mevcut durumu ve önceki durum kaydı doğrulanabilir; durum adları bu belgede kesinleştirilmez | K03 / Kullanıcı tarafından belirtilmiş |
 | F-010 | Cihaz taşıma ve geçmiş kayıtları tutulmalı | Sentetik cihazın yetki kapsamında onaylanan iki konum arasındaki taşınması sonrasında önceki konum, yeni konum ve işlem geçmişi görülebilir. Terminaller/müşteriler arası taşıma Q-05 onayı olmadan varsayılmaz | K03 / Kullanıcı tarafından belirtilmiş |
 
@@ -131,9 +133,9 @@ Senaryolar ihtiyaçların okunmasını kolaylaştırır; ayrıntılı kabul krit
 | ID | Açıklama | Test edilebilir taslak kabul kriteri | Kaynak / durum |
 | --- | --- | --- | --- |
 | F-011 | Terminalde kurulu MEGA yazılımları ürün bazında izlenebilmeli | Sentetik terminale iki farklı ürün kurulumu kaydedilir; her biri doğru terminal ve ürün bilgisiyle listelenir | K04 / Kullanıcı tarafından belirtilmiş |
-| F-012 | Ürün ile kurulum kaydı ayrıştırılmalı | Aynı ürünün iki terminaldeki kurulumu ayrı kayıtlardan izlenir; bir kurulumdaki sürüm değişimi diğerinin mevcut sürümünü değiştirmez. Aynı terminalde çoklu kurulum kuralları Q-06'ya bağlıdır | K04 / Kullanıcı tarafından belirtilmiş |
-| F-013 | Sürüm bilgisi bilinmiyor, doğrulanmadı ve doğrulandı durumlarıyla ayrıştırılabilmeli | Üç ayrı sentetik kurulumda sırasıyla sürüm değeri yoktur (bilinmiyor), bildirilmiş değer henüz teyit edilmemiştir (doğrulanmadı), değer onaylanan yöntemle teyit edilmiştir (doğrulandı). Ekran ve arka uç bu durumları ayırır; boş veya teyitsiz bilgi kendiliğinden doğrulandı sayılmaz. Geçiş ve zorunlu alanlar Q-06 onayına bağlıdır | K05, R3 / Kullanıcı tarafından belirtilmiş |
-| F-014 | Sürüm, güncelleme ve doğrulama değişikliklerinin geçmişi izlenebilmeli | Bilinmeyen sürümden bildirilen fakat doğrulanmayan değere, ardından teyit edilen değere geçiş ve sonraki güncelleme sentetik kayıtta ayırt edilir; önceki değer ve doğrulama durumu geçmişte korunur. Doğrulama kaynağı, tarihi ve doğrulayan bilgisinin tutulması ihtiyacı Q-06 ile değerlendirilir; onaylanan alanların kaydı ve geçmişten okunması test edilir. Güncelleme tek başına doğrulama kanıtı sayılmaz; otomatik sürüm keşfi veya uzaktan güncelleme varsayılmaz | K04, K05, R3 / Kullanıcı tarafından belirtilmiş |
+| F-012 | Ürün ile kurulum kaydı ayrıştırılmalı | Aynı ürün aynı terminalde birden çok bağımsız kurulumla izlenebilir; her kurulumun kalıcı kimliği, sürüm gözlemi ve güncelleme geçmişi ayrıdır. Birini güncellemek diğerini değiştirmez; bilinmeyen hedef bilgisayar/cihaz uydurulmaz | K04, DD-05 / Kullanıcı tarafından belirtilmiş |
+| F-013 | Sürüm bilgisi bilinmiyor, doğrulanmadı ve doğrulandı durumlarıyla ayrıştırılabilmeli | Üç durum ayrıdır; müşteri bildirimi teyit edilmedikçe doğrulanmadı kalır. Yalnız ilgili işlem/terminal için açık yetkili MEGA personeli uygun dayanakla doğrulandı yapabilir. Müşteri, yetkisiz personel veya salt güncelleme bunu sağlayamaz; otomatik doğrulama onaylanmamıştır | K05, R3, DD-06 / Kullanıcı tarafından belirtilmiş |
+| F-014 | Sürüm, güncelleme ve doğrulama değişikliklerinin geçmişi izlenebilmeli | Önceki değer ve doğrulama durumları korunur; doğrulayan, zaman ve dayanak izlenebilir olmalıdır. Kanıt yeterliliği, yöntem ve diğer ayrıntılar Q-06'da açıktır. Güncelleme tek başına doğrulama değildir; otomatik keşif/uzaktan güncelleme varsayılmaz | K04, K05, R3, DD-05/DD-06 / Kullanıcı tarafından belirtilmiş |
 
 ### 5.5. Arıza ve servis talepleri
 
@@ -170,7 +172,7 @@ Servis talebi ile iş emri ayrı kayıtlardır. Talebin kendi durumu ve geçmiş
 
 | ID | Açıklama | Test edilebilir taslak kabul kriteri | Kaynak / durum |
 | --- | --- | --- | --- |
-| F-025 | Portal yalnızca yetkili terminalleri, ilgili envanteri, talepleri, bakımları ve MEGA çalışmalarının durumunu göstermeli | Sentetik kullanıcıya izin verilen terminalin bu beş kayıt grubu gösterilir; diğer terminalin aynı grupları liste veya doğrudan kayıt erişiminden alınamaz | K11 / Kullanıcı tarafından belirtilmiş |
+| F-025 | Portal yalnızca yetkili terminalleri ve kayıt görünürlüğüne uygun verileri göstermeli | Aktif ilişkili firmaların yetkili kullanıcıları DD-07 gösterilebilir fiziksel envanterini görür; özel talep/bakım/çalışma kayıtları kendi yetki/sahiplik sınırındadır. Başka terminal açılmaz. İlişki bitince güncel erişim kapanır; DD-02'nin ayrıca yetkili kendi tarihsel kayıt yolu ayrı kalır | K11, DD-02/DD-07 / Kullanıcı tarafından belirtilmiş |
 | F-026 | Müşteriye açık açıklamalar ile yalnızca iç personele görünür notlar kesin ayrılmalı | Aynı işte farklı sentetik içerikler kaydedilir; müşteri açık açıklamayı görür, iç notu arayüzde veya arka uç yanıtında alamaz. İç not yetkisi ayrıca matrisle belirlenir | K12, K13 / Kullanıcı tarafından belirtilmiş |
 | F-027 | Portalın güncel durumu MEGA iş kayıtlarının güncelliğini ifade etmeli | Bir iş durumu değiştirildiğinde portal yetki dahilinde son kaydedilen durumu gösterir; ekran bunu canlı sensör durumu olarak sunmaz. Yenileme yöntemi ve azami gecikme Q-12 ile belirlenir | K11, S / Kullanıcı tarafından belirtilmiş |
 
@@ -216,7 +218,7 @@ Sayısal eşikler ve teknik yöntemler açıkça onaylanmadıkça seçilmiş kab
 
 | ID | Alan ve açıklama | Test edilebilir taslak kabul kriteri | Kaynak / durum |
 | --- | --- | --- | --- |
-| N-001 | Güvenlik: müşteri/terminal sınırları ve iç not gizliliği tüm veri erişim yollarında korunmalı | Liste, ayrıntı ve değişiklik isteklerinde başka müşteri/terminal kimliğiyle erişim reddedilir. Sonradan eklenen arama, rapor, dışa aktarım veya ek dosya yolları da aynı olumsuz yetki testlerine dahil edilir | K12, K13, A / Kullanıcı tarafından belirtilmiş |
+| N-001 | Güvenlik: müşteri/terminal ve kayıt görünürlüğü sınırları tüm erişim yollarında korunmalı | Başka firmanın özel verisi ve kapsam dışı terminal reddedilir. DD-07 ortak fiziksel okuma ile DD-02 izinli kendi tarihsel kayıt yolu başka firmanın özel kayıtlarını veya MEGA iç notlarını açmaz; ilişki sonlandırma güncel erişimi kapatır. Liste, detay ve varsa arama/rapor/ek/dışa aktarım aynı sınırları korur | K12, K13, A, DD-02/DD-07 / Kullanıcı tarafından belirtilmiş |
 | N-002 | Güvenlik: kimlik doğrulama ve oturum politikası netleştirilmeli | Q-01 ve Q-14 ile yöntem, hesap açma/kapatma, oturum sonu ve kurtarma kuralları onaylanır; her kural için olumlu/olumsuz senaryolar belirlenmeden güvenlik kabulü verilmez | K01, K16, S / Belirsiz / bilgi gerekli |
 | N-003 | Güvenlik: aktarım koruması, girdi doğrulama, sır yönetimi ve bağımlılık kontrolü için doğrulanabilir temel önerilmeli | Onaylanacak güvenlik kontrol listesinde korumalı erişim, geçersiz girdinin reddi, kaynak kodunda sır bulunmaması ve kullanılan bileşenlerin değerlendirilmesi kanıtlanır. Araç ve yöntem Q-14'e bağlıdır | Ö; K16 ve A ile ilişkili / Öneri / onay bekliyor |
 | N-004 | Erişilebilirlik: klavye kullanımı, görünür odak, alan etiketleri, anlaşılır hatalar ve renk dışı anlam desteği hedeflenmeli | Onaylanan temel kullanıcı akışları fare olmadan tamamlanır; odak görülür, girişlerin etiketleri ve hataları anlaşılır, durum yalnızca renkle aktarılmaz. Hedef seviye ve yardımcı araçlar Q-15 ile seçilir | Ö / Öneri / onay bekliyor |
@@ -282,11 +284,11 @@ Sorulara gerçek müşteri verisi veya gizli bilgi paylaşmadan, süreç ve sent
 | ID | Açık soru / gerekli karar | Etkilenen alan ve ilerleme koşulu | Doğrulama tarafı önerisi |
 | --- | --- | --- | --- |
 | Q-01 | Hangi iç/dış roller hangi müşteri, terminal ve işlemlere erişebilir? Hesaplar kim tarafından açılır/kapatılır? | F-001–F-003, F-019, F-025, F-026, N-002; yetki matrisi olmadan izinler kesinleştirilemez | Kullanıcı ve MEGA yetkilileri |
-| Q-02 | Müşteri ve terminal tanımları, zorunlu alanlar, sahiplik ilişkisi ve değişim kuralları nelerdir? | F-004, F-005; kayıt modeli ve doğrulamaları öncesi karar | Kullanıcı |
+| Q-02 | Çoklu aktif firma ilişkisi DD-01, ayrılık sonrası güncel/tarihsel erişim DD-02 ve ortak fiziksel okuma DD-07 ile kabul edildi. İlişki türleri, zorunlu alanlar, kayıt sahipliği ve tarihsel erişimin teknik ayrıntıları nedir? | F-004, F-005; kalan tasarım kararları DOMAIN_DECISIONS.md KD-01–KD-03 | Kullanıcı |
 | Q-03 | Konum adlandırma ve taşıma kuralları nedir? Döngü/terminal dışı üst konum engeli önerileri kabul ediliyor mu? Pratik derinlik/hacim nedir? | F-006; sabit iş derinliği varsayılmadan ölçek ve bütünlük kararları | Kullanıcı ve saha temsilcileri |
-| Q-04 | Cihaz kimliği nasıl tanımlanır? Hangi alanlar zorunlu, bilinmeyen veya tekrarlı olabilir? Kurulum konumu bilinmiyorsa ne yapılır? | F-007, F-008; seri numarası varmış veya benzersizmiş gibi varsayım yapılamaz | Kullanıcı ve envanter sorumlusu |
+| Q-04 | DD-03 seri opsiyonelliği, bilgi durumları ve gizli bilgi sızdırmayan tekrar uyarısı kabul edildi. Diğer cihaz alanları, güvenli uyarı yöntemi ve terminali bilinmeyen cihaz prosedürü nedir? | F-007, F-008; KD-04/KD-05 açık | Kullanıcı ve envanter sorumlusu |
 | Q-05 | Cihaz yaşam döngüsü, taşıma yetkileri, terminal/müşteri değişimi ve geçmiş düzeltme kuralları nelerdir? | F-009, F-010; durum ve taşıma akışı öncesi karar | Kullanıcı ve operasyon temsilcileri |
-| Q-06 | Ürün/kurulum kimlikleri ve çoklu kurulum kuralları nelerdir? Bilinmiyor, doğrulanmadı ve doğrulandı arasındaki geçişleri hangi yöntem/kanıt doğrular? Doğrulama kaynağı, tarihi ve doğrulayan bilgisi tutulacak mı; hangileri zorunlu, kim kaydedebilir ve nasıl düzeltilebilir? Güncelleme sonrası yeniden doğrulama nasıl yapılır? | F-011–F-014; yöntem ve zorunlu alanlar onaylanmadan kesinleşmez; otomatik keşif varsayılmaz | Kullanıcı ve yazılım ekibi |
+| Q-06 | DD-05 çoklu bağımsız kurulum ve DD-06 açık yetkili MEGA doğrulaması ile doğrulayan/zaman/dayanak izlenebilirliği kabul edildi. Kurulum ayırt edici alanları, uygun yöntem/kanıt, izin/rol eşleştirmesi, düzeltme ve yeniden teyit nasıl olacak? | F-011–F-014; KD-06/KD-07 açık; otomatik doğrulama onaylanmadı | Kullanıcı ve yazılım ekibi |
 | Q-07 | Talep–iş emri ilişkisinin çokluğu nedir? Talep olmadan iş emri açılır mı? Birden fazla sorumlu atanır mı? | F-018, F-019; ilişki ve atama kuralları öncesi karar | Kullanıcı ve teknik servis ekibi |
 | Q-08 | Resmî ziyaret/çalışma raporu alanları, bildiren kişinin bilgileri ve gerekli kanıtlar nelerdir? Planlanan/gerçekleşen ayrımı nasıl yapılır? | F-015–F-017, F-020, F-021; örnek saha formu tek başına yeterli kaynak değildir | Teknik servis ekibi ve kullanıcı |
 | Q-09 | Servis talebi ve iş emri için ayrı durumlar, geçiş yetkileri, kapanış/yeniden açma ve müşteri onayı kuralları nelerdir? Birinin değişmesi diğerini etkiler mi? Talepte güncellenebilir alanlar ve zaman damgalı geçmiş kapsamı nedir? | F-022, F-027, F-035–F-038; resmî süreç doğrulanmadan durum adları veya otomatik eşleme kurulamaz; saklama Q-17 ile belirlenir | Teknik servis ekibi ve kullanıcı |
