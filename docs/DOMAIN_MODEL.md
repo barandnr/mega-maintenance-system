@@ -238,7 +238,10 @@ Kanıt farklı iddialara bağlanacaksa her bağlantının kendi müşteri/termin
 | Silme/düzeltme/arşivleme — B | Otomatik zincirleme silme, sessiz tarihçe düzeltme veya arşivlenince yetki değişmesi varsayılmaz; DA-13 ve ön onay gerekir |
 | Geçmiş ve devir — B | Güncel terminale bakarak cihazın/eski kurulumun tüm geçmişini açma; dönemsel görünürlük ve kaynak/hedef yetkisi DA-02/DA-14 ile belirlenir |
 | Denetim — K/Ö | Kritik değişiklikler izlenebilir olmalı; yapan, zaman, hedef, önceki/sonraki bilgi ve gerekçe önerisi kaynakların Q-17/IK-10 kararlarıyla uyumlu netleştirilir |
-| Sırlar ve kişisel veri — K | Kaynak, kanıt, örnek ve denetim içeriğine parola, anahtar, gerçek müşteri/personel veya gizli şirket bilgisi eklenmez |
+| Depo, örnek, geliştirme ve demo verileri — K | GitHub deposunda, kaynak kodunda, Git geçmişinde, dokümantasyon örneklerinde, geliştirme ortamındaki sentetik testlerde ve demolarda gerçek müşteri/personel verileri veya şirket sırları kullanılmaz; yalnız sentetik veriler kullanılır |
+| Gerçek uygulamada iş verileri — K/B | Gelecekteki gerçek uygulamada yetkili iş süreçleri için gerekli müşteri, terminal, cihaz ve kullanıcı bilgileri güvenli şekilde işlenebilir. Bu ifade belirli veri alanlarını, erişim haklarını veya saklama politikasını onaylamaz; üretim kapsamı DA-15 ile kararlaştırılır |
+| Denetimde gerekli bilgiler — K/B | Gerekli ve uygun kullanıcı/işlem kimlikleri, zaman ve değişiklik bilgileri denetim kayıtlarında tutulabilir. Kayıtlar erişim yetkisi, veri minimizasyonu, saklama ve gizlilik kurallarına tabidir; kesin alanlar ve kurallar DA-15, Q-17 ve IK-10 kapsamında açık karardır |
+| Denetimde tutulmayacak içerik — K | Parolalar, API anahtarları, oturum sırları ve gereksiz hassas içerikler denetim kayıtlarında tutulmaz; gerekli kimlik ve işlem izlenebilirliği bu sırların kaydedilmesini gerektirmez |
 
 Yetkisiz alan ekleme (`internalNote`, `internalOnly`, `role` vb.) kapsam veya görünürlük değiştiremez; ret/yok sayma ve hata biçimi AK-12/IK-12 kararıdır. Geçmişi düzeltme izni, yıkıcı silme yetkisi değildir. Fiziksel kimliğin tüm sistemde benzersiz olması kullanıcıya tüm sistemde arama/erişim yetkisi vermez; kimlik çakışma yanıtları da müşteri verisi sızdırmamalıdır.
 
@@ -331,7 +334,7 @@ Her DA satırı **B — Belirsiz / bilgi gerekli** durumundadır. Alternatifler 
 | DA-12 | Doğrulama yöntemi ve zorunlu kaynak/tarih/doğrulayan/kanıt alanları nedir? Çelişen, geç veya yeniden teyit edilen gözlemler nasıl seçilir? | DK-14–DK-17 ve güncelleme ayrımı; F-013/F-014, Q-06; kayıt zamanı olay yerine geçmez |
 | DA-13 | Silme, arşivleme, yanlış geçmiş düzeltme ve saklama kuralları nelerdir? Revizyon/yerine geçen kayıt yaklaşımı kabul ediliyor mu? | İzlenebilirlik, bağlı kayıtlar ve yıkıcı işlem ön onayı; Q-05/Q-17, IK-10 |
 | DA-14 | Terminal/müşteri arasında cihaz veya kurulum bağlamı aktarılabilir mi? Kaynak/hedef yetkisi ve geçmiş görünürlüğü nasıl onaylanır? | F-008/F-010/F-012, Q-02/Q-05/Q-06; kalıcı kimlik yeni müşteriye tüm geçmişi açmaz |
-| DA-15 | Kaynak ve kanıt referans/dosya mı olacak? Birden çok iddiaya bağlanma, görünürlük, kişisel veri ve saklama sınırları nedir? | DR-18–DR-20; F-014/F-026, Q-06/Q-17; dosya saklama/entegrasyon seçilmez |
+| DA-15 | Kaynak ve kanıt referans/dosya mı olacak? Birden çok iddiaya bağlanma ve görünürlük nasıl yönetilecek? Üretimde kaynak, kanıt ve denetim dahil tutulacak kişisel verilerin kapsamı, işleme amacı, veri minimizasyonu, saklama süresi, erişim hakları, gizlilik ve ilgili mevzuata uyum gereksinimleri nelerdir? | DR-18–DR-20; F-014/F-026, Q-06/Q-17, IK-10; veri kapsamı, süreler, erişim ve uyum gereksinimleri kullanıcı incelemesi/onayı bekler; dosya saklama/entegrasyon veya kesin mevzuat yükümlülüğü seçilmez |
 
 ## 15. Bir sonraki mimari aşama için ön koşullar
 
