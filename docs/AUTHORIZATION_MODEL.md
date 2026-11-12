@@ -16,19 +16,21 @@ Kaynak gösterimi: **K1–K8**, bu görevin aynı numaralı kullanıcı kurallar
 
 ## 2. Kullanıcı rolleri ve erişim kapsamları
 
-Bu taslakta firma, müşteri kuruluşunu ifade eder. Kesin firma–terminal sahipliği ve kayıt değişim kuralları REQUIREMENTS.md Q-02 ile netleştirilir. Rol adı tek başına işlem izni veya veri kapsamı vermez.
+Bu taslakta firma, müşteri kuruluşunu ifade eder. [DOMAIN_DECISIONS.md](DOMAIN_DECISIONS.md) DD-01 çoklu aktif firma ilişkisini, DD-02 ayrılık sonrası güncel erişim kapanması ve izinli kendi tarihsel kayıt erişimini, DD-07 ortak gösterilebilir fiziksel envanter okumasını kesinleştirir. Kayıt sahipliğinin teknik ayrıntıları Q-02'de açıktır. Rol adı tek başına işlem izni veya veri kapsamı vermez.
 
 | Model ID | Rol / ilke | Erişim sınırı | Kaynak / durum |
 | --- | --- | --- | --- |
 | AM-01 | Terminal müdürü | Yalnızca kendi terminali; aynı firmadaki başka terminale erişim de reddedilir | K1 / Kullanıcı tarafından belirtilmiş |
 | AM-02 | Terminal çalışanı | Yalnızca kendi terminali; kendine veya başkasına yetki veremez | K2, İ / Kullanıcı tarafından belirtilmiş |
 | AM-03 | Müdürün çalışan izinlerini yönetmesi | Yalnızca kendi terminalindeki çalışanlar ve kendisine devretme izni verilmiş, müşteri için güvenli işlem izinleri | K3, İ / Kullanıcı tarafından belirtilmiş |
-| AM-04 | Gelecekte firma üst yöneticisi | Tanımlanırsa kendi firmasının bütün yetkili terminallerini görebilir; başka firmalara erişemez. Bugün etkin bir rol olduğu varsayılmaz | K4, K5 / Kullanıcı tarafından belirtilmiş |
+| AM-04 | Gelecekte firma üst yöneticisi | Tanımlanırsa kendi firmasının bütün yetkili terminallerini görebilir; başka firmaların özel kayıtlarına erişemez. DD-07 ortak fiziksel envanteri bu özel kayıtlardan ayrıdır. Bugün etkin bir rol olduğu varsayılmaz | K4, K5, DD-07 / Kullanıcı tarafından belirtilmiş |
 | AM-05 | MEGA iç personeli | Ayrı politika gerekir; iç personel olmak tüm müşteri/terminal veya iç notlara otomatik erişim sağlamaz | K6; G F-001 / Kullanıcı tarafından belirtilmiş; ayrıntılar Belirsiz / bilgi gerekli |
 | AM-06 | Müşteriye kapalı iç bilgiler | Müdür, çalışan ve gelecekteki firma üst yöneticisi dahil tüm müşteri rollerine MEGA iç notları kapalıdır | K7; G F-026 / Kullanıcı tarafından belirtilmiş |
 | AM-07 | Sunucuda varsayılan ret | Tanımlı ve geçerli yetki yoksa erişim reddedilir. Arayüz kontrolü tek başına yetkilendirme değildir | K8, İ; G F-001–F-003 / Kullanıcı tarafından belirtilmiş |
 
 Terminal müdürü ve çalışanı için mevcut iş kuralı tek terminal sınırıdır. Bununla birlikte kullanıcı kimliği, sabit ve tek bir TerminalId alanıyla erişime mahkûm edilmez. Kavramsal model kullanıcıdan ayrı kapsam atamalarını destekler; mevcut rollerde tek terminal kısıtı politika olarak uygulanır. Böylece gelecekte firma kapsamı eklemek, mevcut rollere sessizce çoklu terminal yetkisi vermez. Birden fazla rolün aynı kişide birleşmesi ve kapsam birleşimi AK-02 kararı olmadan etkinleştirilmez.
+
+Güncel ortak fiziksel envanter için aktif firma–terminal ilişkisi ve kullanıcının ilgili terminal/görüntüleme yetkisi gerekir (DD-07). Aynı terminalde başka firmaya ait özel servis/talep, gizli kanıt, kimlik bilgisi veya iç not açılmaz; görüntüleme düzenleme değildir. Firma ayrılınca eski oturum dahil güncel erişim kapanır; yalnız geçmişte kendi firmasına ait ve ayrıca tarihsel görüntülemeye yetkili kayıtlar DD-02 yoluyla okunabilir. Tarihsel yol güncel terminal erişimi veya yeni terminal yetkisi üretmez; kayıt sahipliği/alan ayrımı teknik tasarım bekler.
 
 ## 3. Rol (RBAC), terminal erişimi ve işlem izninin ayrılması
 
@@ -51,9 +53,9 @@ Kapsam ataması erişimin üst sınırıdır; kapsam içinde her işlemi yapma h
 
 1. Sunucu kullanıcı kimliğini ve hesap/oturum geçerliliğini doğrular. Kimlik doğrulama yöntemi AK-09 kararıdır.
 2. İstenen işlem bilinen ve onaylı bir izinle eşleştirilir. Eşleşmeyen işlem reddedilir.
-3. Kullanıcının rolü, firma bağı, terminal erişimi ve işlem izninin güncel/geçerli olduğu denetlenir.
+3. Kullanıcının rolü ve işlem izni denetlenir. Güncel erişimde aktif firma bağı/terminal yetkisi, DD-02 tarihsel erişiminde ise geçmişte kendi firmasına ait kayıt ve ayrıca tarihsel görüntüleme yetkisi aranır; bu yollar karıştırılmaz.
 4. İstenen kaydın gerçek firma/terminal ilişkisi sunucuda doğrulanır. URL, sorgu, başlık veya gövdedeki firma/terminal ID'si yetki kanıtı sayılmaz; üst ve alt kayıtlar da aynı kapsamda olmalıdır.
-5. Firmanın ve terminalin kapsam içinde olması ile işlem izni birlikte aranır. Müşteri politikası iç notları her durumda dışlar; rol veya izin birleşimi bu yasağı aşamaz.
+5. Firma/terminal kapsamı, kayıt sınıfı ve işlem izni birlikte aranır: DD-07 ortak gösterilebilir fiziksel envanter okuması başka firmanın özel kaydını açmaz. Müşteri politikası iç notları her durumda dışlar; rol veya izin birleşimi bu yasağı aşamaz.
 6. Durum geçişi ve alan değişikliği gibi onaylı iş kuralları ayrıca uygulanır. Bir yetki, kapanış veya yeniden açma kuralı icat etmez (G Q-09).
 7. Sonuç ve gerekçe denetlenebilir biçimde kaydedilir; yalnızca izin verilen alanlar döndürülür veya değişiklik uygulanır.
 
@@ -70,9 +72,9 @@ Gösterim: **O**, kendi kapsamı içinde açık izinle kullanım önerisi; **D**
 | İzin ID | İşlem adayı | Terminal müdürü | Terminal çalışanı | Gelecekte firma üst yöneticisi | Müdürce çalışana devredilmesi |
 | --- | --- | --- | --- | --- | --- |
 | P-01 | Terminal ve konumları görüntüleme | O | O | O, yalnızca kendi firmasının yetkili terminalleri | D |
-| P-02 | Fiziksel envanteri ve geçmişini görüntüleme | O | O | O | D |
+| P-02 | DD-07 gösterilebilir fiziksel envanter; geçmiş yalnız DD-02 ve ayrı kayıt görünürlüğü sınırında | O | O | O | D |
 | P-03 | Yazılım kurulum/sürüm geçmişini görüntüleme | O | O | O | D |
-| P-04 | Talep ve müşteriye açık talep geçmişini görüntüleme | O | O | O | D |
+| P-04 | Yalnız kendi yetkili özel talep ve müşteriye açık geçmişi görüntüleme; DD-07 başka firmanın talebini açmaz | O | O | O | D |
 | P-05 | Servis talebi oluşturma | O | O | B | D |
 | P-06 | İzin verilen talep alanlarını güncelleme | B, Q-09 ve AK-04 gerekli | B, Q-09 ve AK-04 gerekli | B | Onay sonrası D adayı |
 | P-07 | Talep durumu değiştirme / kapanış / yeniden açma | B | B | B | B; ayrı süreç onayı gerekli |
@@ -86,6 +88,8 @@ Gösterim: **O**, kendi kapsamı içinde açık izinle kullanım önerisi; **D**
 | P-15 | Yetki değişikliği denetim kayıtlarını görüntüleme | B, AK-08 gerekli | B | B | B |
 
 MEGA iç personeli bu müşteri matrisine eklenerek otomatik yetkilendirilmez; bölüm 7'de ayrı değerlendirilir. P-11 bir toplu uygulama izni değildir; operasyonel değişiklik ihtiyaçlarını ayırmak için yer tutucudur ve onay öncesinde kapalıdır. Stok, bildirim, rapor, arama ve QR gibi kapsam adayları için şimdiden izin üretilmez (G C-001–C-005).
+
+DD-07'nin ortak fiziksel okuma ve DD-02'nin koşullu tarihsel erişim iş kuralları kabul edilmiştir; P-xx katalog adları ve kesin rol eşleştirmeleri hâlâ öneridir. DD-07, P-03 yazılım envanteri veya P-08/P-09 özel çalışma/bakım kayıtları için firmalar arası otomatik paylaşım sağlamaz. Çalışan izinleri kendi terminali ve AM-03 yönetim sınırında kalır.
 
 Rol ve kapsam yöneten P-13 ile çalışan işlem izni yöneten P-12 ayrı tutulur. Müdür P-12 üzerinden kullanıcıyı müdür/üst yönetici yapamaz, yeni terminal bağlayamaz, kendi izinlerini genişletemez veya MEGA izni veremez. Kullanıcı hesabı açma/kapatma ve terminale çalışan dahil etme P-12'nin otomatik parçası değildir (AK-01).
 
@@ -122,7 +126,7 @@ Başarılı yönetim değişiklikleri ile reddedilen girişimler ayrılır. Log 
 
 AM-04 geleceğe yönelik koşullu ihtiyaçtır. Bu rolün bugün oluşturulduğu, tüm kullanıcılara verildiği veya operasyonel işlem izinlerinin onaylandığı kabul edilmez.
 
-Önerilen modelde firma üst yöneticisinin firma bağı ve firma kapsamlı rol ataması, terminal rolünden ayrı tanımlanır. Etkili terminal kümesi yalnızca ilgili firmaya ait ve bu rol için erişimi yetkilendirilmiş terminallerden oluşur. Her kayıtta firma sınırı tekrar denetlenir; istemcinin firma ID'si veya firma genelinde görünüm isteği başka firmaya geçiş sağlayamaz. Yeni terminalin kümeye otomatik girip girmeyeceği AK-10 ile belirlenir; karar öncesi otomatik kapsam genişletilmez.
+Önerilen modelde firma üst yöneticisinin firma bağı ve firma kapsamlı rol ataması terminal rolünden ayrıdır. Güncel terminal kümesi kendi firmasıyla aktif ilişkili ve bu rol için yetkilendirilmiş terminallerden oluşur; ilişki DD-01 gereği çok firmalı olabilir. DD-07 fiziksel ortak görünüm dışında başka firmaya özel erişim yoktur. Ayrılık sonrası DD-02 tarihsel yol ayrıca değerlendirilir. Yeni terminalin otomatik kümeye girmesi AK-10 kararıdır; otomatik kapsam genişletilmez.
 
 Firma genelinde görüntüleme, çalışan izinlerini yönetme veya müdür atama hakkı değildir. Üst yöneticinin yönetim yetkileri, işlem izinleri ve rolünü kimin atayacağı ayrı onay bekler. MEGA iç not yasağı, firma genelinde görüntüleme rolü için de geçerlidir. Müdür veya çalışanın firmadaki diğer terminallere erişimi bu gelecekteki modelden türetilmez.
 
@@ -158,6 +162,8 @@ Aşağıdaki önlemler kullanıcı sınırlarını korumaya yönelik tasarım ö
 Bu bölümde AT-01–AT-19 arasında toplam 19 test senaryosu bulunur.
 
 Sentetik test düzeni: Firma A'nın Terminal A1 ve A2'si, Firma B'nin Terminal B1'i; A1 müdürü ve çalışanı, A2 çalışanı, B1 kullanıcısı. Gelecekteki üst yönetici ve ayrı MEGA personeli rolleri yalnızca ilgili politika onaylandığında eklenir. Gerçek kişi veya şirket verisi kullanılmaz. Her izinli testte gerekli kapsam, işlem ve devretme atamaları açıkça hazırlanır; rollerden otomatik izin türetilmez.
+
+Bu mevcut ret senaryolarında B1, A firmasıyla aktif ilişkili değildir; A1 kullanıcısının A2 için tarihsel okuma yetkisi de yoktur. DD-07 ortak terminal olumlu testi ve DD-02 izinli tarihsel erişim testleri DOMAIN_DECISIONS.md KT-04/KT-19'da ayrıca tanımlanmıştır; mevcut retler bu izinli yolları yasaklamaz.
 
 | Test ID | Senaryo / ön koşul | Beklenen sonuç | İlgili model / karar |
 | --- | --- | --- | --- |
