@@ -141,10 +141,10 @@ Aşağıdaki önlemler kullanıcı sınırlarını korumaya yönelik tasarım ö
 | Tehdit | Önerilen kontrol / sınır | Doğrulama senaryoları |
 | --- | --- | --- |
 | Başka firma/terminal ID'si göndererek yatay erişim | Kaynağın gerçek firma/terminal bağını sunucuda doğrula; liste ve yazma dahil bütün yolları filtrele/engelle | AT-02, AT-03, AT-10 |
-| Rol veya izin alanlarını isteğe ekleyerek yükselme | İstemcinin rol/izin beyanına güvenme; rol ve yönetim işlemlerini ayrı onaylı denetimden geçir | AT-04, AT-06 |
+| Rol veya izin alanlarını isteğe ekleyerek yükselme | İstemcinin rol/izin beyanına güvenme; rol ve yönetim işlemlerini ayrı onaylı denetimden geçir | AT-04, AT-06, AT-19 |
 | Başka terminaldeki çalışanı hedefleme | Hedef çalışanın terminalini ve müdürün devretme kapsamını birlikte denetle | AT-05 |
-| İç notların alan, geçmiş, hata veya ek dosya üzerinden sızması | İzinli müşteri alanlarını seç; iç içerik sunucu yanıtına girmesin; dolaylı yolları da kontrol et | AT-09, AT-10 |
-| Eski oturum/önbellekle kaldırılan izni kullanma | Yetki kaldırma sonrası güncel karar ve devam eden yazma için tutarlılık kontrolü | AT-07, AT-08 |
+| İç notların alan, geçmiş, hata veya ek dosya üzerinden sızması | İzinli müşteri alanlarını seç; iç içerik sunucu yanıtına girmesin; dolaylı yolları da kontrol et | AT-09, AT-10, AT-19 |
+| Eski oturum/önbellekle kaldırılan izni kullanma | Yetki kaldırma sonrası güncel karar ve devam eden yazma için tutarlılık kontrolü | AT-07, AT-08, AT-18 |
 | Müdür yetkisi kaldırıldıktan sonra geçersiz devirlerin yaşaması | Yetki kaynağı bağı ve güncelliğini kontrol et; çözülmemiş birleşimleri kapalı tut | AT-08, AT-15 |
 | Toplu istek veya üst/alt kayıt uyuşmazlığı | Her hedefin gerçek kapsamını ve ilişkisini doğrula; kısmi başarıyı açıkça yönet | AT-10, AT-14 |
 | Denetim kayıtlarının değiştirilmesi ya da aşırı veri sızdırması | Korunan denetim erişimi, sır içermeyen olaylar, bütünlük ve arıza davranışı | AT-12 |
@@ -154,6 +154,8 @@ Aşağıdaki önlemler kullanıcı sınırlarını korumaya yönelik tasarım ö
 ## 9. Otomatik yetki test senaryoları
 
 **Bunlar gelecekte uygulanacak otomatik test taslaklarıdır; bu görevde çalıştırılmamıştır.** API ve bütünleşme testleri arka uç reddini ve yanıt alanlarını doğrulamalı; uçtan uca testler arayüz ile sunucunun aynı sınırda çalıştığını göstermelidir. Veri reddi testlerinde yalnızca gizlenen düğmeye bakmak yeterli değildir. Durum kodu seçimi AK-12 kararıdır; temel beklenti veri verilmemesi ve yetkisiz değişiklik olmamasıdır.
+
+Bu bölümde AT-01–AT-19 arasında toplam 19 test senaryosu bulunur.
 
 Sentetik test düzeni: Firma A'nın Terminal A1 ve A2'si, Firma B'nin Terminal B1'i; A1 müdürü ve çalışanı, A2 çalışanı, B1 kullanıcısı. Gelecekteki üst yönetici ve ayrı MEGA personeli rolleri yalnızca ilgili politika onaylandığında eklenir. Gerçek kişi veya şirket verisi kullanılmaz. Her izinli testte gerekli kapsam, işlem ve devretme atamaları açıkça hazırlanır; rollerden otomatik izin türetilmez.
 
@@ -176,6 +178,8 @@ Sentetik test düzeni: Firma A'nın Terminal A1 ve A2'si, Firma B'nin Terminal B
 | AT-15 | Aynı iznin iki kaynağı ve bir kaynağın kaldırılması denenir | Etkili erişim doğru gösterilir; çözülmemiş kaynak birleşimi etkinleşmez; erişim sürüyorsa kaldırıldı denmez | AM-03; AK-07 |
 | AT-16 | Müşteri ve MEGA rolü birleşimi veya iç personele kapsam dışı erişim denenir | Onaysız birleşim erişim sağlamaz; müşteri bağlamında iç not açılmaz; MEGA yetkisi ayrıca onaylı politikayla sınanır | AM-05, AM-06; AK-02, AK-11 |
 | AT-17 | Talep alan/durum güncelleme izni var fakat geçiş Q-09 kapsamında izinli değil | Geçiş reddedilir; işlem izni iş kuralını atlamaz; iş emri ile talep durumu karıştırılmaz | AM-07; AK-04 |
+| AT-18 | Terminal A1 müdürü, kendi terminalindeki çalışana P-05 iznini onaylı devretme yetkisiyle verir. Çalışan A1 için, bildiren kişi olarak başka bir sentetik kişiyi belirterek talep açar; P-05 etkinken A2 için de talep açmayı dener. Müdür P-05'i kaldırdıktan sonra çalışan aynı oturumdan A1 için yeni oluşturma isteği gönderir. Çalışana P-05 sağlayan başka bir yetki kaynağı bulunmaz | İzinli A1 talebi oluşur; bildiren kişi belirtilen sentetik kişi, kaydı oluşturan kişi ise sunucuda doğrulanan çalışan olarak ayrı tutulur. A2 isteği reddedilir ve talep oluşmaz. İzin kaldırıldıktan sonraki aynı oturumdan gelen yeni A1 isteği de reddedilir ve talep oluşmaz | F-015, F-017, AM-03; P-05, AK-03, AK-05 |
+| AT-19 | Müşteri kullanıcısı, normalde izinli olduğu talep oluşturma ve izinli alan güncelleme API isteklerine ayrı ayrı ve birlikte `internalNote`, `internalOnly`, `role` veya başka iç personele özel/yetkisiz alanlar ekler. Güncelleme senaryosu ilgili işlem ve alan kuralları onaylandıktan sonra hazırlanır | Sunucu eklenen yetkisiz alanları oluşturmaz/değiştirmez; iç not, görünürlük sınıfı veya kullanıcı rolü üzerinde yetkisiz etki oluşmaz. Yanıt ve hata içeriğinde hassas veri sızmaz. İsteğin bütünüyle reddedilmesi veya yetkisiz alanların yok sayılması, durum kodu ve hata biçimi AK-12 kapsamında uygulama tasarımı için açık karardır | F-026, N-001, AM-06; AK-04, AK-12 |
 
 Onaylanan her izin için kendi kapsamındaki olumlu ve kapsam dışındaki olumsuz testler genişletilmelidir. Nihai ürün kabulünde gerçek otomatik ve uçtan uca test çıktıları gereklidir (G N-008, N-014). Bu belge kontrollerinin başarılı olması yetkilendirmenin uygulamada çalıştığını kanıtlamaz.
 
@@ -187,12 +191,12 @@ Bu belge REQUIREMENTS.md'yi değiştirmez ve Q-01'in tümünü çözülmüş say
 | --- | --- | --- |
 | F-001 | AM-01–AM-07, rol/kapsam/işlem ayrımı ve bölüm 4 matrisi | AT-01, AT-04, AT-11, AT-16 |
 | F-002 | Firma sınırı; AM-04 ve sunucuda kaynak ilişkisi doğrulaması | AT-03, AT-10 |
-| F-003 | Müdür/çalışan için kendi terminali; kapsamlı devir | AT-02, AT-05 |
-| F-015, F-017 | P-05 kapsamındaki talep oluşturma; bildiren kişi kaydı yapanın kimliği/yetkisi yerine geçmez | AT-01–AT-03, AT-11 |
+| F-003 | Müdür/çalışan için kendi terminali; kapsamlı devir | AT-02, AT-05, AT-18 |
+| F-015, F-017 | P-05 kapsamındaki talep oluşturma; bildiren kişi kaydı yapanın kimliği/yetkisi yerine geçmez; AM-03 kapsamında devir ve kaldırma | AT-01–AT-03, AT-11, AT-18 |
 | F-025, F-027 | Portalın yetkili kayıtları göstermesi; görünür durum MEGA kayıt güncelliğidir | AT-01–AT-03, AT-10 |
-| F-026, F-038 | Müşteri açıklaması/geçmişi ile MEGA iç notlarının ayrılması | AT-09, AT-10 |
+| F-026, F-038 | Müşteri açıklaması/geçmişi ile MEGA iç notlarının ayrılması; AM-06 kapsamında yetkisiz alan değişikliğinin engellenmesi | AT-09, AT-10; F-026 için ayrıca AT-19 |
 | F-035–F-037 | Talep durum/geçmişi ve yetkili güncelleme; Q-09'a bağlı işlem sınırları | AT-17; bölüm 4 P-06/P-07 |
-| N-001, N-003 | Arka uç izolasyonu, alan görünürlüğü ve güvenlik kontrol önerileri | AT-02, AT-03, AT-06, AT-09–AT-11 |
+| N-001, N-003 | Arka uç izolasyonu, alan görünürlüğü ve güvenlik kontrol önerileri | AT-02, AT-03, AT-06, AT-09–AT-11; N-001 için ayrıca AT-19 |
 | N-002 | Kimlik ve oturum geçerliliği; yöntem kararı açık | AT-07, AT-11; AK-09 |
 | N-007, Q-17 | Yetki değişiklikleri ve kontrol sonuçlarının denetimi | AT-12; AK-08 |
 | N-008, N-014 | Otomatik, bütünleşme ve uçtan uca yetki doğrulaması | Bölüm 9; senaryolar henüz çalıştırılmadı |
@@ -215,6 +219,6 @@ Bu belge REQUIREMENTS.md'yi değiştirmez ve Q-01'in tümünü çözülmüş say
 | AK-09 | Kimlik doğrulama, oturum, hesap kurtarma ve pasifleştirme yöntemi nedir? | Herhangi bir teknoloji veya güvenlik ürünü seçilmiş değildir |
 | AK-10 | Firma üst yöneticisi ne zaman tanımlanacak, kim atayacak? Yetkili terminal kümesi ve yeni terminal politikası nedir? | Başka firmaya erişim yok; otomatik terminal veya yönetim yetkisi genişlemesi yok |
 | AK-11 | MEGA iç rolleri, kapsamları, yönetim ve iç not yetkileri, görev ayrılığı ve istisnai erişim kuralları nelerdir? | İç personele sınırsız veya varsayılan müşteri erişimi verilmez |
-| AK-12 | Yetkisiz/var olmayan kayıt yanıtları, firma düzeyindeki terminal dışı kayıtlar ve ilerideki veri erişim yolları nasıl ele alınacak? | Veri ve varlık bilgisi sızdırmayan, varsayılan ret yaklaşımı korunur |
+| AK-12 | Yetkisiz/var olmayan kayıt yanıtları, firma düzeyindeki terminal dışı kayıtlar ve ilerideki veri erişim yolları nasıl ele alınacak? AT-19'daki yetkisiz alan ekleme girişiminde tüm istek mi reddedilecek, yoksa alanlar mı yok sayılacak; durum kodu ve hata biçimi ne olacak? | Veri ve varlık bilgisi sızdırmayan, varsayılan ret yaklaşımı korunur |
 
 Önerilen sonraki adım: müşteri işlem kataloğu ve devredilebilir izinlerin AK-01–AK-04 kapsamında kullanıcıyla incelenmesi; yetki kaldırma ve çoklu kaynak davranışının AK-05–AK-08 ile netleştirilmesi. Bu kararlar ve ayrı MEGA politikası onaylanmadan uygulamaya geçilmemelidir. Gerçek teknik servis prosedürleri, teknoloji yığını veya ücretli bileşen varsayılmaz.
