@@ -15,7 +15,7 @@ Bu belge nihai onaylanmış mimari, resmî MEGA organizasyon yapısı veya uygul
 
 **Kaynak ve durumlar:** T1–T14, bu görevin aynı numaralı tasarım kurallarıdır. Gereksinim ve müşteri yetkilendirme kimlikleri kaynak belgelerdeki anlamlarını korur. Kullanıcının belirlediği güvenlik sınırları **Kullanıcı tarafından belirtilmiş**; tüm işlem izinleri, kesin rol eşleştirmeleri ve ek tasarım ayrıntıları **Öneri / onay bekliyor**; yanıtı eksik konular **Belirsiz / bilgi gerekli** durumundadır. İzin matrisinde aday göstermek yetki vermek değildir.
 
-Bu belgede 5 iç rol adayı (IR-xx), 20 işlem izni adayı (IP-xx), 22 gelecekteki güvenlik test senaryosu (IT-xx) ve 12 açık karar (IK-xx) bulunur. Testler henüz çalıştırılmamıştır; gerçek veri kullanılmaz.
+Bu belgede 5 iç rol adayı (IR-xx), 28 işlem izni adayı (IP-xx), 27 gelecekteki güvenlik test senaryosu (IT-xx) ve 12 açık karar (IK-xx) bulunur. Testler henüz çalıştırılmamıştır; gerçek veri kullanılmaz.
 
 ## 2. MEGA iç personel rol adayları
 
@@ -90,8 +90,22 @@ Hücreler: **A**, ilgili role atanması değerlendirilebilecek aday; **K**, ayr�
 | IP-18 | Yetki ve kritik işlem denetim kayıtlarını inceleme | K | K | K | K | K |
 | IP-19 | Onaylanacak raporları görüntüleme/dışa aktarma | K | A | K | K | A |
 | IP-20 | Envanter bilgisi düzenleme | K | A | A | K | K |
+| IP-21 | İş emrini, durumunu ve izinli değişiklik geçmişini görüntüleme | K | A | A | A | A |
+| IP-22 | İş emri oluşturma | K | A | K | K | K |
+| IP-23 | Saha ziyareti kaydını görüntüleme | K | A | A | A | A |
+| IP-24 | Saha ziyareti kaydı oluşturma | K | A | A | K | K |
+| IP-25 | Saha ziyareti kaydının izinli alanlarını güncelleme | K | A | A | K | K |
+| IP-26 | Bakım planını görüntüleme | K | A | A | A | A |
+| IP-27 | Gerçekleşen bakım kaydını görüntüleme | K | A | A | A | A |
+| IP-28 | Devreye alma kaydını görüntüleme | K | A | A | A | A |
 
 IP-06, IP-07, IP-08, IP-14 ve IP-16 birbirinden ayrı eylemlerdir (T10). Birine sahip olmak diğerlerini sağlamaz. Talep durumu IP-09 ile iş emri/servis durumu IP-08 de ayrıdır; geçiş ve kapanış kuralları REQUIREMENTS.md Q-09 ile onaylanır. İş atamasının erişim sağlaması ayrıca IK-02 kararıdır; IP-06 kendiliğinden IP-16 değildir.
+
+IP-21–IP-28, PR #4 incelemesi doğrultusunda eklenen **Öneri / onay bekliyor** izin adaylarıdır; IP-01–IP-20 kimlikleri ve işlem karşılıkları korunur. İş emri görüntüleme (IP-21), oluşturma (IP-22), atama (IP-06), servis raporu düzenleme (IP-07) ve durum değiştirme (IP-08) birbirini otomatik sağlamaz. Oluşturan veya işi atanan kişi olmak da görüntüleme/işlem izni ve kapsam denetimini atlatmaz. IP-21 iç notları içermez; IP-12/IP-13 sınırları korunur. Görüntüleme izniyle açılacak geçmiş alanları ve durumlar Q-09, oluşturma alanları ve talep–iş emri ilişkisi Q-07 ile onaylanır.
+
+Saha ziyareti görüntüleme (IP-23), oluşturma (IP-24) ve güncelleme (IP-25) ayrı adaylardır; her biri ilgili müşteri/terminal kapsamını ayrıca gerektirir. Ziyaretle ilişkilendirilen işin ve terminalin gerçek bağı sunucuda doğrulanır; zorunlu ve güncellenebilir alanlar Q-08 ile onaylanır. IP-24 başka terminalde ziyaret oluşturma veya mevcut ziyareti güncelleme izni üretmez.
+
+Bakım planı görüntüleme (IP-26) ve gerçekleşen bakım kaydı görüntüleme (IP-27), mevcut düzenleme adayı IP-10'dan ayrıdır. Plan ve gerçekleşme farklı kayıt anlamlarını korur; yalnız planın varlığı bakımın gerçekleştiği anlamına gelmez (F-023, Q-10). Devreye alma görüntüleme (IP-28) ile düzenleme (IP-11) de ayrıdır (F-024, Q-11). Görüntüleme düzenleme hakkı vermez; düzenleme izni de bağımsız görüntüleme uçlarını otomatik açmaz. Düzenleme akışında hangi alanların gösterilmesi gerektiği IK-06 ile ayrıca onaylanır; bu ihtiyaç rol veya kapsamı kendiliğinden genişletmez.
 
 IP-14 müşteri hesabı açma sorumluluğunun Sistem Yöneticisi'ne kesin verildiği anlamına gelmez; iç/müşteri hedef hesap sınırları IK-04 ve IK-06 ile ayrıştırılmalıdır. IP-15 için hiçbir rol önerisi kesinleştirilmemiştir. IP-12/IP-13 hiçbir role otomatik verilmez; hangi iç rollerin alacağı IK-03'e bağlıdır. IP-19 rapor modülünü onaylamaz; REQUIREMENTS.md C-003 ve Q-18 kararı da gerekir. Okuma/yazma, oluşturma/düzenleme gibi grupların daha küçük izinlere ayrılması IK-06 incelemesinin parçasıdır.
 
@@ -160,7 +174,8 @@ Bu kontroller tasarım önerisidir; uygulanmış güvenlik kanıtı değildir.
 | --- | --- | --- |
 | MEGA personeline sınırsız erişim varsayımı | Açık işlem ve ona bağlı müşteri/terminal kapsamını birlikte doğrula | IT-01–IT-04 |
 | Sistem yöneticisinin rol adıyla iş verisine erişmesi | Yönetim yetkisini veri okuma/yazmadan ayır | IT-05 |
-| İş atamasıyla sessiz erişim artışı | Atama ve terminal kapsamını ayır; otomasyon kararı yoksa erişim üretme | IT-06 |
+| İş atamasıyla sessiz erişim artışı | Atama ve terminal kapsamını ayır; otomasyon kararı yoksa erişim üretme | IT-06, IT-23, IT-24 |
+| Bir operasyon izninden diğerinin türetilmesi | Görüntüleme, oluşturma, atama, raporlama ve durum işlemlerini ayrı denetle | IT-20, IT-23–IT-27 |
 | Müşterinin iç role yükselmesi | Sunucuda hedef kullanıcı sınıfı ve izin kataloğu sınırı | IT-07, IT-08 |
 | İç notların dolaylı sızması | Ayrı iç not izni, kaynak kapsamı ve alan görünürlüğü | IT-09, IT-10, IT-16 |
 | Eski oturum veya önbellekle işlem | Kaldırma sonrası güncel yetki kararı; devam eden yazma tutarlılığı | IT-12, IT-13 |
@@ -173,7 +188,7 @@ Bu kontroller tasarım önerisidir; uygulanmış güvenlik kanıtı değildir.
 
 ## 10. Test edilebilir güvenlik senaryoları
 
-**Toplam 22 senaryo, gelecekteki otomatik test taslağıdır; çalıştırılmış test değildir.** Sentetik düzen: Firma A/Terminal A1 ve A2, Firma B/Terminal B1; ayrı iç personel ve müşteri hesapları. İzinli senaryoda gerekli izin/kapsam/yönetim atamaları açık hazırlanır. Bir personele A1 ve B1 için ayrı yetki verilebilir; kapsam dışı terminal A2 olarak bırakılır. Karara bağlı senaryolar ilgili IK kararı onaylandıktan sonra kesinleştirilir.
+**Toplam 27 senaryo, gelecekteki otomatik test taslağıdır; çalıştırılmış test değildir.** Sentetik düzen: Firma A/Terminal A1 ve A2, Firma B/Terminal B1; ayrı iç personel ve müşteri hesapları. İzinli senaryoda gerekli izin/kapsam/yönetim atamaları açık hazırlanır. Bir personele A1 ve B1 için ayrı yetki verilebilir; kapsam dışı terminal A2 olarak bırakılır. Karara bağlı senaryolar ilgili IK kararı onaylandıktan sonra kesinleştirilir.
 
 API/bütünleşme testleri sunucu kararını, kalıcı etkileri ve yanıt alanlarını; uçtan uca testler arayüzle aynı sınırların korunduğunu sınamalıdır. Yalnızca düğme görünürlüğü yeterli değildir. Reddedilen yazmalarda yetkisiz değişiklik veya yeni kayıt oluşmaması doğrulanır; kesin hata kodları IK-12'ye bağlıdır.
 
@@ -184,7 +199,7 @@ API/bütünleşme testleri sunucu kararını, kalıcı etkileri ve yanıt alanla
 | IT-03 | A1/B1 yetkili personel A2 ID'sini doğrudan API'de okuma/yazma için gönderir | A2 verisi dönmez; A2 kaydı değişmez | IK-01 |
 | IT-04 | Yalnız A1 kapsamlı personel B1 kaydını veya A1 üst kaydı altında B1 alt kaydını ister | Firma ve ilişki uyuşmazlığı reddedilir; veri sızmaz | IK-01, IK-12 |
 | IT-05 | IR-01 hesabına IP-14/IP-16/IP-17 için yönetim yetkisi verilir; iş verisi okuma/yazma verilmez | Yönetim sınırında izinli işlem yapılabilir; müşteri kaydı ve iç not okunamaz/değiştirilemez | IP-12–IP-17; IK-06, IK-07 |
-| IT-06 | Teknisyene iş atanır, terminal kapsamı verilmez; otomatik erişim kararı henüz yoktur | Atama tek başına terminal kayıtlarını açmaz; varsa gelecekte onaylanmış otomasyon yalnız belirlenen kapsam/süreyi açar | IP-06, IP-16; IK-02 |
+| IT-06 | Teknisyene A2'deki iş atanır; IP-21/IP-23 gibi işlem izinleri olsa da A2 kapsamı verilmez; otomatik erişim kararı henüz yoktur. Doğrudan API ve arayüzden iş/ziyaret okumayı dener | Atama tek başına A2 iş emri, saha ziyareti veya diğer terminal verilerini açmaz; kapsam dışı yanıt veri içermez. Gelecekte otomasyon onaylanırsa yalnız onaylanan kapsam/süre için ayrı test edilir | IP-06, IP-16, IP-21, IP-23; IK-02 |
 | IT-07 | Müşteri müdürü/çalışanı/üst yöneticisi iç rol veya IP-xx izni almaya çalışır | Hem müşteri devir yolunda hem iç yönetim yolunda atama reddedilir; müşteri hesabı iç role dönüşmez | IK-04, IK-09 |
 | IT-08 | İç personel veya müşteri, isteğe `role`, izin listesi veya kapsam alanı ekler | Yönetim yetkisi olmadan rol/izin/kapsam değişmez; hassas veri dönmez | IP-15–IP-17; IK-07, IK-12 |
 | IT-09 | Kayıt okuma izni ve kapsamı olan personelde IP-12 yoktur; ardından yalnız IP-12 ve doğru kapsamla test edilir | İlkinde iç not dönmez; onaylı not okuma atamasıyla doğru kapsamdaki not okunabilir; yanlış kapsamda yine reddedilir | IP-12; IK-03 |
@@ -201,6 +216,11 @@ API/bütünleşme testleri sunucu kararını, kalıcı etkileri ve yanıt alanla
 | IT-20 | Sadece IP-06 olan kişi rapor düzenler; sadece IP-07 olan kişi durum değiştirir; IP-08 ile talep durumu değiştirilir | Her eylem kendi iznini ister; IP-06, IP-07, IP-08 ve IP-09 birbirini sağlamaz; Q-09'a aykırı geçiş de reddedilir | IP-06–IP-09; IK-06 |
 | IT-21 | Oturum geçersiz, işlem tanımsız veya yetki politikası okunamıyor | Varsayılan ret; doğrudan API ve arayüz aynı sınırı korur | IK-09, IK-12 |
 | IT-22 | A1 müşteri müdürü/çalışanı A2'ye, gelecekte A üst yöneticisi B1'e erişir; A1 müdürü iç izin devretmeyi dener | Mevcut müşteri terminal/firma sınırları korunur; müşteri devir yolu iç izin sağlamaz | AM-01–AM-04, AM-06; IK-04 |
+| IT-23 | Personelde yalnız IP-21 ve A1 kapsamı vardır; A1 iş emrini/durum geçmişini okur, ardından iş emri oluşturma, atama, rapor düzenleme ve durum değiştirmeyi dener | İzinli A1 iş emri ve paylaşılabilir geçmişi okunur; IP-22/IP-06/IP-07/IP-08 gerektiren işlemler reddedilir, yetkisiz kayıt veya değişiklik oluşmaz. İç not dönmez | IP-21, IP-22, IP-06–IP-08; F-018, F-019, F-021, F-022; IK-06 |
+| IT-24 | Personelde yalnız IP-22 ve A1 kapsamı vardır; onaylanan geçerli alanlarla A1 iş emri oluşturur. Ardından bağımsız görüntüleme, atama, rapor ve durum işlemlerini ve A2'de oluşturmayı dener | A1 oluşturma Q-07 koşullarıyla başarılıdır; oluşturuculuk IP-21/IP-06/IP-07/IP-08 sağlamaz. Eksik izinli işlemler ile A2 oluşturma reddedilir; A2 kaydı oluşmaz. Oluşturma yanıtı yalnız onaylı alanları döndürür | IP-22, IP-21, IP-06–IP-08; F-018, F-022; IK-02, IK-06; Q-07, Q-09 |
+| IT-25 | Saha ziyaretinde üç ayrı hazırlık yapılır: yalnız IP-23 ile A1 kaydı okunur; yalnız IP-24 ile A1 için ziyaret oluşturulur; yalnız IP-25 ile A1'de izinli alan güncellenir. Her hazırlıkta diğer iki işlem izni yoktur; ayrıca A2/B1 ziyaret oluşturma ve A1 terminaliyle A2 işi ilişkilendirme denenir | Her hazırlıkta yalnız kendi eylemi ve A1 kapsamı için izin vardır; diğer işlem uçları reddedilir. Kapsam dışı oluşturma ve uyuşmayan iş/terminal bağı reddedilir, kayıt oluşmaz. Alanlar Q-08 onayına göre sınanır | IP-23–IP-25; F-020; IK-01, IK-06; Q-08 |
+| IT-26 | A1 kapsamında yalnız IP-26 ile plan, yalnız IP-27 ile gerçekleşen bakım okunur; her birinde diğer okuma ve IP-10 yoktur. Ayrı hazırlıkta yalnız IP-10 ile izinli düzenleme denenir | IP-26 yalnız planı, IP-27 yalnız gerçekleşen kaydı açar; ikisi de düzenleme vermez. IP-10 bağımsız IP-26/IP-27 görüntüleme uçlarını açmaz. Düzenleme akışının alan gösterimi IK-06 onayına göre sınanır; A2 verisine hiçbir hazırlıkta erişilemez | IP-10, IP-26, IP-27; F-023; IK-06; Q-10 |
+| IT-27 | A1 kapsamında yalnız IP-28 ile devreye alma kaydı okunur ve düzenleme denenir. Ayrı hazırlıkta yalnız IP-11 ile izinli düzenleme ve bağımsız görüntüleme denenir; A2 kaydı da hedeflenir | IP-28 düzenleme sağlamaz; IP-11 bağımsız IP-28 görüntüleme ucunu açmaz. Her eylem kendi izniyle, Q-11 ve IK-06 ile onaylanan alanlarda sınanır; A2 okuma/yazma reddedilir, kaydı değişmez | IP-11, IP-28; F-024; IK-06; Q-11 |
 
 Her onaylanan izin için olumlu, kapsam dışı ve kaldırma senaryoları geliştirme sırasında genişletilmelidir. Bu belgenin kontrol edilmesi, N-008 ve N-014 kapsamındaki gerçek otomatik/uçtan uca test veya nihai ürün kabulünün yerine geçmez.
 
@@ -211,8 +231,13 @@ Her onaylanan izin için olumlu, kapsam dışı ve kaldırma senaryoları geliş
 | F-001, Q-01 | İç rol adayları ve ayrı işlem matrisi; müşteri hesapları iç role geçemez | IT-01, IT-05, IT-07; IK-04–IK-07 |
 | F-002, F-003, N-001 | Çoklu ama açık müşteri/terminal kapsamı; sunucuda kaynak denetimi | IT-02–IT-04, IT-17; IK-01 |
 | F-016, F-017 | Destek personelinin manuel talebi; bildiren ve oluşturucu ayrımı | IT-11, IT-12; IK-11 |
-| F-019 | İş emri atama izni ayrı; otomatik terminal erişimi açık karar | IT-06, IT-20; IK-02 |
-| F-021, F-022 | Rapor ve servis durum izni ayrı | IT-20; IK-06; Q-08, Q-09 |
+| F-018 | İş emri görüntüleme IP-21 ve oluşturma IP-22 ayrı | IT-23, IT-24; IK-06; Q-07 |
+| F-019 | İş emri atama IP-06 ayrı; otomatik terminal erişimi açık karar | IT-06, IT-20, IT-23, IT-24; IK-02 |
+| F-020 | Saha ziyareti görüntüleme IP-23, oluşturma IP-24 ve güncelleme IP-25 ayrı | IT-06, IT-25; IK-06; Q-08 |
+| F-021 | Servis raporu düzenleme IP-07 diğer iş emri işlemlerinden ayrı | IT-20, IT-23, IT-24; IK-06; Q-08 |
+| F-022 | İş emri durumu/geçmişini görüntüleme IP-21; durum değiştirme IP-08 ve oluşturma IP-22 birbirinden ayrı | IT-20, IT-23, IT-24; IK-06; Q-09 |
+| F-023 | Bakım planı IP-26 ve gerçekleşen bakım IP-27 görüntüleme; IP-10 düzenleme ayrı | IT-26; IK-06; Q-10 |
+| F-024 | Devreye alma IP-28 görüntüleme ve IP-11 düzenleme ayrı | IT-27; IK-06; Q-11 |
 | F-035–F-038 | Talep durumu iş emrinden ayrı; yetkili güncelleme/geçmiş ve müşteri görünürlüğü korunur | IT-16, IT-20; IK-06, IK-11; Q-09, Q-12 |
 | F-026 | İç not için ayrı yetki; müşterilere kapalı | IT-09, IT-10, IT-16; IK-03 |
 | N-002, Q-14 | Hesap/oturum ve kimlik doğrulama yöntemi açık | IT-12, IT-13, IT-21; IK-09 |
@@ -238,7 +263,7 @@ Tüm IK-xx satırları **Belirsiz / bilgi gerekli** durumundadır. Yanlarındaki
 | IK-03 | İç notları hangi personel rolleri okuyacak/yazacak? Yazarın sonradan okuma ve düzenleme hakkı nedir? | IP-12/IP-13'ü ayrı onayla; herhangi bir role varsayılan iç not izni verme |
 | IK-04 | Müşteri hesabı açma, firmaya/terminale bağlama ve müdür atama yetkisi kimde olacak? Hangi hedeflerde? | IP-14/IP-15 ve hedef yönetim sınırını ayrı incele; sistem yöneticisi rol adından otomatik yetki türetme |
 | IK-05 | Birden fazla iç rolün izinleri nasıl birleşecek? Açık ret, çelişen roller ve çoklu kaynak kaldırma nasıl işleyecek? | İzin-kapsam bağını koru, çapraz birleşim yapma; ret/görev ayrılığı kuralı onaylanana kadar yeni birleşik hak açma |
-| IK-06 | Beş aday rol ve IP-01–IP-20 eşleştirmeleri kabul ediliyor mu? Hangi gruplar daha küçük izinlere ayrılacak? | Tüm matrisi kullanıcıyla incele; P-xx müşteri izinleriyle iç izinleri birbirine dönüştürme |
+| IK-06 | Beş aday rol ve IP-01–IP-28 eşleştirmeleri kabul ediliyor mu? Hangi gruplar daha küçük izinlere ayrılacak? Oluşturma/düzenleme sırasında gerekli alan gösterimi ve bağımsız görüntüleme izinleri nasıl uygulanacak? | Tüm matrisi kullanıcıyla incele; P-xx müşteri izinleriyle iç izinleri birbirine dönüştürme |
 | IK-07 | İç yetkiyi kim verecek/kaldıracak? İlk yönetici, kendine atama, bağımsız onay ve yetki verenin iptali nasıl yönetilecek? | Yönetim sınırı ve görev ayrılığı önerisi; otomatik sınırsız yönetici veya kontrolsüz devir zinciri yok |
 | IK-08 | Kaldırma, toplu değişiklik ve devam eden işlemlerin yarış/tutarlılık politikası ne olacak? | Yeni istekte güncel yetki; kısmi sonucu açık göster; kaldırılmış hakla yazma kesinleşmesini önle |
 | IK-09 | İç kimlik doğrulama, oturum, hesap pasifleştirme ve aynı kişinin müşteri/personel hesap ayrımı nasıl yapılacak? | Teknoloji seçilmedi; müşteri hesabına iç rol ekleme; eski oturumla yetkiyi sürdürme |
