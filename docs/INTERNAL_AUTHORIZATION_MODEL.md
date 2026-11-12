@@ -19,6 +19,8 @@ Bu belgede 5 iç rol adayı (IR-xx), 28 işlem izni adayı (IP-xx), 27 gelecekte
 
 [DOMAIN_DECISIONS.md](DOMAIN_DECISIONS.md) DD-01/DD-02/DD-07 çoklu firma, güncel/tarihsel erişim ve ortak gösterilebilir fiziksel envanter sınırlarını kesinleştirir; MEGA personelinin kapsamını genişletmez. DD-06 gereği sürümü yalnız ilgili işlem ve terminale açık yetkili MEGA personeli uygun dayanakla doğrular; doğrulayan/zaman/dayanak izlenebilir olmalıdır. Müşteri bunu yapamaz; IP-20 tek başına doğrulama izni sayılmaz. Doğrulama izninin katalog adı ve rol eşleştirmesi IK-06 kapsamında hâlâ öneri/onay bekler; otomatik doğrulama onaylanmamıştır.
 
+PR #7 kapsam notu: [STAKEHOLDER_MODEL.md](STAKEHOLDER_MODEL.md) SK-02/SK-04/SK-05 işletmeci, sağlayıcı ve kullanıcıyı ayırır. SV-01–SV-03, DD-01/DD-02/DD-07'nin sağlayıcıya uygulanabilirliği için yeniden doğrulama bekler; sağlayıcı sırf terminalle ilişkili diye müşteri hesabı veya iç rol/izin alamaz. MEGA kapsamı ve mevcut IP/IR matrisi değişmez; yazılım/özel servis/iç not kayıtları sağlayıcıya otomatik paylaşılmaz. DD-03–DD-06, özellikle açık yetkili MEGA sürüm doğrulaması, doğrudan etkilenmez.
+
 ## 2. MEGA iç personel rol adayları
 
 Beş rol kullanıcı tarafından değerlendirilmek üzere önerilmiştir; gerçek unvanları, departmanları veya yetki dağılımını temsil ettikleri kabul edilmez. Bir rolün adı tek başına işlem veya veri erişimi sağlamaz.

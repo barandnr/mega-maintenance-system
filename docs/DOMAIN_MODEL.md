@@ -14,6 +14,8 @@ Belge ve PR onayı, bütün iş kurallarının veya gelecekteki fiziksel şeman�
 
 [DOMAIN_DECISIONS.md](DOMAIN_DECISIONS.md) DD-01–DD-07 bu modelin ilgili iş kararlarını kesinleştirir. DA-01/DA-02/DA-06/DA-08/DA-11/DA-12'nin kabul edilen kısmı aşağıda güncellenmiştir; kalan teknik alt sorular açıktır. Ortak gösterilebilir fiziksel envanter ile firmaya özel kayıtlar ayrı erişim sınıflarıdır (DD-07); güncel ve izinli tarihsel erişim birbirinin yerine geçmez (DD-02).
 
+PR #7 kapsam notu: [STAKEHOLDER_MODEL.md](STAKEHOLDER_MODEL.md) SV-01–SV-03, DD-01/DA-01, DD-02/DA-02 ve DD-07'nin sağlayıcı bağlamına uygulanabilirliğinin yeniden doğrulama beklediğini kaydeder; önceki kabul metinleri silinmez. Çoklu kuruluş ilişkisi ihtiyacı korunur fakat her bağ uygulama müşterisi/erişimi değildir. DK-01 müşteri bağlamını, DK-02 fiziksel terminali, DK-03 kuruluş ilişkisini anlatır; sağlayıcı bu kavramlardan otomatik müşteri/kullanıcı yapılamaz. İşletmeci/sağlayıcı türleri ve kesin kardinaliteler PA-01/PA-02'de açıktır. İki sağlayıcı DK-13'te iki kurulum üretmez. DD-03–DD-06 doğrudan etkilenmez; diyagram erişim ataması veya kesin müşteri çoğulluğu olarak okunmaz.
+
 Kesinlik gösterimi:
 
 | Gösterim | Anlam |
@@ -30,8 +32,8 @@ Bu taslak envanter ve konum alanını kapsar. Servis talebi, iş emri, ziyaret, 
 
 | Terim | Bu belgedeki anlam |
 | --- | --- |
-| Firma / kuruluş | Müşteri kuruluşu; bir firmanın birden fazla terminali, bir terminalin aynı anda birden fazla firması olabilir (K, DD-01); ilişki erişim ataması değildir |
-| Terminal | Konum ve kurulumların operasyon bağlamı; DD-01 gereği aynı anda birden fazla firmayla ilişkili olabilir; kullanıcı erişimi ayrı değerlendirilir |
+| Firma / kuruluş | Genel kuruluş kimliği ile uygulama müşterisi bağlamı ayrıdır. İşletmeci/sağlayıcı ilişki türü, kullanıcı rolü veya erişim ataması değildir; DD-01 kabul geçmişi ve SV-01 kapsam değerlendirmesi birlikte okunur |
+| Terminal | Fiziksel tesis; konum ve kurulumlarla ilişkili olabilir. Çoklu kuruluş bağı birden çok uygulama müşterisi demek değildir; sağlayıcı uygulanabilirliği SV-01/SV-03 kapsamında açık, kullanıcı erişimi ayrıdır |
 | Konum | Terminal içinde değişken derinlikte yer tanımı; adres etiketi cihaz kimliği değildir |
 | Cihaz kimliği | Fiziksel nesnenin sistem içindeki kalıcı benzersiz tanımı; seri numarası veya konum değildir |
 | Yerleşim | Cihazın belirli bir zaman aralığındaki terminal/konum ilişkisi; cihaz kaydından ayrıdır |
