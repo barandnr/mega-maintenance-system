@@ -14,6 +14,19 @@ Bu belge yeni SQL şeması, teknik mimari, uygulama veya üretim erişim atamas�
 
 DD-01–DD-07 kabul edilmiş kararların kalıcı kimlikleridir. DD-07, DA-01 ve DA-02 ile ilişkili ortak envanter görünürlüğü alt kararıdır; mevcut DA kimliklerinin yerine geçmez. KT-01–KT-21 gelecekteki testler, KD-01–KD-09 hâlâ açık ayrıntılardır. Bu belgeyle açıkça çözülen kısımda eski taslak ifadesi yerine ilgili DD kararı esas alınır; kalan teknik ayrıntılar açık kalır.
 
+### 1.1. PR #7 — Yeni saha bilgisiyle kapsam değerlendirmesi
+
+Terminal işletmesinin uygulamanın müşterisi/kullanıcısı olduğu ve sağlayıcının bu işle ilgilenmediği yönündeki aktarım **ön bilgidir**, evrensel kural değildir. [STAKEHOLDER_MODEL.md](STAKEHOLDER_MODEL.md) bunu ayrıntılı olarak ayırır. Aşağıdaki DD orijinal metinleri, gerekçeleri, kabul kriterleri ve KT senaryoları PR #6'daki kabulün kaydı olarak aynen korunmuştur. Bu yeni not, sonraki metinlerdeki “firma” ifadesinin sağlayıcıya koşulsuz uygulanmamasını sağlar; yeni erişim ataması değildir.
+
+| Önceki karar | Kabul geçmişi | Yeni kapsam durumu ve izlenebilirlik |
+| --- | --- | --- |
+| DD-01 / DA-01 | Orijinal kabul ve çoklu ilişkiyi temsil etme gerekçesi korunur | SV-01: çoklu sağlayıcı ilişkisi çoklu uygulama müşterisi değildir; müşteri bağlamına genelleme yeniden doğrulama bekler |
+| DD-02 / DA-02 | İzinli kendi tarihsel kayıt erişimi ilkesi ve kabul geçmişi korunur | SV-02: işletmeci müşteri ilişkisinin mi, sağlayıcı ilişkisinin mi, her ikisinin mi sonlanması olduğu yeniden doğrulama bekler; hiç verilmemiş sağlayıcı hakkı oluşmaz |
+| DD-07 | Ortak fiziksel görünümün orijinal kabulü ve özel kayıtları ayırma gerekçesi korunur | SV-03: sağlayıcı erişimine uygulanabilirlik **yeniden doğrulama bekliyor**; sırf ilişkiyle uygulama/portal hakkı yok; yetkili işletme kullanıcısının okuması ayrı |
+| DD-03–DD-06 | Orijinal kararlar korunur | Yeni ön bilgiden doğrudan etkilenmez; açık teknik alt kararlar otomatik onaylanmaz |
+
+Sağlayıcı için yeni varsayılan rol, izin, müşteri hesabı veya bağımsız yazılım kurulumu oluşturulmaz. MEGA iç notları ve firmaya özel servis/yazılım/kanıt verileri otomatik açılmaz. Yeni kapsam teyidi eski karar metinlerini sessizce yeniden yazmakla değil kullanıcı onaylı ayrı değerlendirmeyle yapılmalıdır; açık sorular STAKEHOLDER_MODEL.md PA-01–PA-07'dedir.
+
 ## 2. Yedi kabul edilmiş kararın gerekçesi ve kapsamı
 
 Gerekçeler kullanıcının bildirdiği ihtiyaçların tasarımdaki etkisini açıklar; bilinmeyen MEGA prosedürleri veya organizasyon sorumlulukları eklenmez.

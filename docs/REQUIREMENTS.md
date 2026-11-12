@@ -15,6 +15,8 @@ Bu belge bir uygulama, veritabanı şeması veya mimari tasarım değildir. Kull
 
 İstisna: [DOMAIN_DECISIONS.md](DOMAIN_DECISIONS.md) içindeki DD-01–DD-07 kullanıcı tarafından kabul edilmiştir. Aşağıdaki ilgili gereksinimler bu kararlarla birlikte okunur; kalan alanlar, teknik yöntemler ve rol/izin eşleştirmeleri hâlâ onay bekler.
 
+PR #7 kapsam notu: [STAKEHOLDER_MODEL.md](STAKEHOLDER_MODEL.md) terminal işletmesi, sağlayıcı ve uygulama müşterisini ayırır. İşletmecinin temel müşteri adaylığı ön bilgidir; her sağlayıcı müşteri/kullanıcı sayılmaz. F-004/F-005/Q-02 ile F-002/F-025'te DD-01/DD-02/DD-07'ye dayanan ifadelerin sağlayıcı bağlamına uygulanabilirliği SV-01–SV-03 kapsamında yeniden doğrulama bekler. Eski kabul geçmişi korunur; sağlayıcı ilişkisi yeni hesap, güncel veya tarihsel erişim üretmez. DD-03–DD-06 bu bilgiden doğrudan etkilenmez.
+
 ### 1.1. Kaynak ve durum gösterimi
 
 - **K01–K17:** Bu görevin kullanıcı mesajındaki, aynı numaralı 17 ihtiyaç maddesi.
@@ -39,7 +41,7 @@ Bu revizyonda 32 fonksiyonel ve 14 fonksiyonel olmayan gereksinim (toplam 46), b
 
 | Terim | Bu belgede kullanım |
 | --- | --- |
-| Müşteri | Verileri diğer müşterilerden ayrılması gereken kuruluş kaydı; gerçek müşteri adı kullanılmaz |
+| Müşteri | Uygulamanın müşteri bağlamındaki kuruluş; terminalde faaliyet gösteren her sağlayıcı otomatik müşteri değildir. Gerçek taraflar STAKEHOLDER_MODEL.md PA-01 ile doğrulanır; örnekler sentetiktir |
 | Terminal | Kullanıcının terminal olarak adlandırdığı operasyon birimi; müşteriyle kesin ilişki kuralları Q-02 kapsamında netleştirilecektir |
 | Konum | Terminal içinde hiyerarşik olarak tanımlanan yer; katman adları ve derinliği sabit kabul edilmez |
 | Bildiren kişi | Arıza veya servis ihtiyacını ileten kişi; sistem kullanıcısı olması zorunlu kabul edilmez |

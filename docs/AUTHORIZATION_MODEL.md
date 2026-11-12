@@ -18,6 +18,8 @@ Kaynak gösterimi: **K1–K8**, bu görevin aynı numaralı kullanıcı kurallar
 
 Bu taslakta firma, müşteri kuruluşunu ifade eder. [DOMAIN_DECISIONS.md](DOMAIN_DECISIONS.md) DD-01 çoklu aktif firma ilişkisini, DD-02 ayrılık sonrası güncel erişim kapanması ve izinli kendi tarihsel kayıt erişimini, DD-07 ortak gösterilebilir fiziksel envanter okumasını kesinleştirir. Kayıt sahipliğinin teknik ayrıntıları Q-02'de açıktır. Rol adı tek başına işlem izni veya veri kapsamı vermez.
 
+PR #7 kapsam notu: Buradaki müşteri kuruluşu terminalle ilişkili her sağlayıcıyı kapsamaz. [STAKEHOLDER_MODEL.md](STAKEHOLDER_MODEL.md) SV-01–SV-03, DD-01/DD-02/DD-07'nin sağlayıcı bağlamına uygulanabilirliğini yeniden doğrulama bekliyor olarak kaydeder; orijinal kabul geçmişi korunur. Yetkili terminal işletmesi kullanıcılarının fiziksel okuması ayrı değerlendirilir. Sağlayıcı-terminal ilişkisi müşteri hesabı, P-02 veya başka bir izin vermez; sağlayıcı için yeni rol/matris sütunu oluşturulmaz. DD-02 ilkesi korunur fakat sağlayıcıya hiç verilmemiş tarihsel hak üretmez. DD-03–DD-06 doğrudan etkilenmez.
+
 | Model ID | Rol / ilke | Erişim sınırı | Kaynak / durum |
 | --- | --- | --- | --- |
 | AM-01 | Terminal müdürü | Yalnızca kendi terminali; aynı firmadaki başka terminale erişim de reddedilir | K1 / Kullanıcı tarafından belirtilmiş |
