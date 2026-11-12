@@ -4,7 +4,7 @@
 
 | Alan | Değer |
 | --- | --- |
-| Sürüm | v0.1 |
+| Sürüm | v0.1 — PR #2 inceleme düzeltmesi 1 |
 | Tarih | 12 Kasım 2026 |
 | Belge durumu | Gereksinim analizi taslağı; kullanıcı incelemesi ve nihai onayı bekleniyor |
 | Amaç | İhtiyaçları izlenebilir gereksinimlere dönüştürmek, doğrulama ölçütlerini ve karar boşluklarını ortaya koymak |
@@ -18,6 +18,7 @@ Bu belge bir uygulama, veritabanı şeması veya mimari tasarım değildir. Kull
 - **K01–K17:** Bu görevin kullanıcı mesajındaki, aynı numaralı 17 ihtiyaç maddesi.
 - **S:** Aynı mesajdaki kritik sınırlar ve görev kısıtları.
 - **A:** Kök dizindeki AGENTS.md geliştirme kuralları.
+- **R1–R4:** PR #2 için kullanıcının bu incelemede bildirdiği sırasıyla servis talebi yaşam döngüsü, kapsam adayları, sürüm doğrulama ve nihai tamamlanma düzeltmeleri.
 - **Ö:** Bu analizde sunulan ek öneri; kullanıcı tarafından bildirilmiş gereksinim değildir.
 
 Her gereksinim satırında kaynak ve aşağıdaki durumlardan biri bulunur:
@@ -28,7 +29,9 @@ Her gereksinim satırında kaynak ve aşağıdaki durumlardan biri bulunur:
 | Öneri / onay bekliyor | Ek çözüm, kalite ölçütü veya kapsam önerisidir; onaysız uygulanmaz |
 | Belirsiz / bilgi gerekli | İlgili beklenti veya sınır bilinmektedir, ancak test veya uygulama için bilgi/karar eksiktir |
 
-F-xxx fonksiyonel, N-xxx fonksiyonel olmayan gereksinimleri; Q-xx açık kararları tanımlar. Kimlikler sonraki sürümlerde yeniden kullanılmamalıdır. Kriterler yalnızca sentetik verilerle doğrulanmalıdır. Henüz yazılım geliştirilmediğinden bu belgede hiçbir kabul kriterinin geçtiği iddia edilmez.
+F-xxx fonksiyonel, N-xxx fonksiyonel olmayan gereksinimleri; C-xxx kapsam adaylarını, Q-xx açık kararları tanımlar. Mevcut kimlikler korunur; kaldırılan kimlikler başka bir konuya atanmaz. Kriterler yalnızca sentetik verilerle doğrulanmalıdır. Henüz yazılım geliştirilmediğinden bu belgede hiçbir kabul kriterinin geçtiği iddia edilmez.
+
+Bu revizyonda 32 fonksiyonel ve 14 fonksiyonel olmayan gereksinim (toplam 46), bunlardan ayrı 6 kapsam adayı ve 20 açık soru vardır. F-028–F-033 emekliye ayrılmıştır; yeni aday kimlikleriyle eşleştirmeleri bölüm 8.1'dedir ve gereksinim sayısına dahil değildir.
 
 ### 1.2. Terimler ve kesinlik sınırları
 
@@ -58,6 +61,12 @@ Aşağıdaki başarı ölçütleri kullanıcı incelemesine sunulan doğrulama �
 
 Performans, kapasite, yedek kurtarma ve erişilebilirlik hedefleri henüz sayısallaştırılmamıştır; bu alanlar için başarı iddiasından önce Q-13–Q-17 yanıtlanmalıdır.
 
+### 2.1. Nihai teslim ve ürün kabulü
+
+Aşamalı geliştirme, asgari uygulanabilir ürün (MVP) veya ilk sürümün tamamlanması projenin bütünüyle bittiği anlamına gelmez. Nihai teslim/ürün kabulü için kullanıcı tarafından onaylanmış kapsamın tamamı karşılanmalı; otomatik ve uçtan uca testler, müşteri/terminal yetki izolasyonu, güvenlik kontrolleri, yedekten geri yükleme denemesi ve onaylanan ortamda dağıtım doğrulaması başarılı kanıtlarla sunulmalıdır (N-014; kaynak R4). Herhangi birinin eksikliği nihai kabulün tamamlanmadığı şeklinde raporlanmalıdır.
+
+Kabul, yalnızca ilk sürüme alınan alt kümeye göre verilmez. Nihai kapsamın değiştirilmesi veya bir konunun ertelenmesi açık kullanıcı kararıyla kaydedilir. Test hedefleri, güvenlik kontrol kapsamı, kurtarma eşikleri, dağıtım ortamı ve kabul yetkilisi Q-13–Q-16 ve Q-20 ile netleştirilir; burada sayısal hedef veya teknoloji seçimi yapılmaz.
+
 ## 3. Paydaşlar ve kullanıcı rolleri
 
 Bu bölümdeki roller bir yetki matrisi değildir. Aynı kişinin birden fazla sorumluluk üstlenmesi veya ayrı rol gerekip gerekmediği henüz kararlaştırılmamıştır.
@@ -84,6 +93,7 @@ Senaryolar ihtiyaçların okunmasını kolaylaştırır; ayrıntılı kabul krit
 | Fiziksel ekipmanı izleme | Cihaz kaydedilir, konumu ve yaşam döngüsü izlenir; taşındığında geçmişten önceki ve yeni konumu okunur | F-007–F-010 |
 | Yazılım kurulumunu izleme | Terminaldeki ürün ve kurulum kaydedilir; bilinmeyen sürüm belirtilir, doğrulanan sürüm ve güncelleme geçmişi izlenir | F-011–F-014 |
 | Müşterinin talep açması | Yetkili müşteri ilgili terminal için talep iletir; bildiren ve kaydı oluşturan bilgileri ayrı tutulur | F-015, F-017 |
+| Talebin yaşam döngüsünü izleme | Talep kendi durumuyla güncellenir; zaman damgalı değişiklikler ve müşteriye izin verilen geçmiş izlenir; iş emri durumu ayrı tutulur | F-035–F-038 |
 | Telefon/e-posta sonrası kayıt | MEGA personeli manuel talep açar; asıl bildiren ile kayıt yapan karıştırılmaz; otomatik posta alma varsayılmaz | F-016, F-017 |
 | Servis ve saha işini yürütme | İş emri, sorumlu ataması, ziyaret, rapor ve durum geçmişi izlenir; resmî adımlar ayrıca netleştirilir | F-018–F-022 |
 | Bakım ve devreye alma takibi | Bakım planı ile gerçekleşen kayıt ayırt edilir; yeni terminal veya cihazın devreye alma kayıtları izlenir | F-023, F-024 |
@@ -122,16 +132,22 @@ Senaryolar ihtiyaçların okunmasını kolaylaştırır; ayrıntılı kabul krit
 | --- | --- | --- | --- |
 | F-011 | Terminalde kurulu MEGA yazılımları ürün bazında izlenebilmeli | Sentetik terminale iki farklı ürün kurulumu kaydedilir; her biri doğru terminal ve ürün bilgisiyle listelenir | K04 / Kullanıcı tarafından belirtilmiş |
 | F-012 | Ürün ile kurulum kaydı ayrıştırılmalı | Aynı ürünün iki terminaldeki kurulumu ayrı kayıtlardan izlenir; bir kurulumdaki sürüm değişimi diğerinin mevcut sürümünü değiştirmez. Aynı terminalde çoklu kurulum kuralları Q-06'ya bağlıdır | K04 / Kullanıcı tarafından belirtilmiş |
-| F-013 | Kurulumun sürümü bilinmiyor veya doğrulanmadı olarak ifade edilebilmeli | Eski bir kurulum sürüm değeri uydurulmadan kaydedilir; bilinmiyor/doğrulanmadı durumu açık görünür ve doğrulanmış bir sürümle karıştırılmaz | K05 / Kullanıcı tarafından belirtilmiş |
-| F-014 | Sürüm ve güncelleme geçmişi izlenebilmeli | Bilinmeyen sürümlü kurulum için doğrulanmış sürüm girilir, ardından güncelleme kaydedilir; geçmişteki bilinmeme durumu ile sonraki sürümler ayırt edilir. Otomatik keşif veya uzaktan güncelleme yapıldığı iddia edilmez | K04, K05 / Kullanıcı tarafından belirtilmiş |
+| F-013 | Sürüm bilgisi bilinmiyor, doğrulanmadı ve doğrulandı durumlarıyla ayrıştırılabilmeli | Üç ayrı sentetik kurulumda sırasıyla sürüm değeri yoktur (bilinmiyor), bildirilmiş değer henüz teyit edilmemiştir (doğrulanmadı), değer onaylanan yöntemle teyit edilmiştir (doğrulandı). Ekran ve arka uç bu durumları ayırır; boş veya teyitsiz bilgi kendiliğinden doğrulandı sayılmaz. Geçiş ve zorunlu alanlar Q-06 onayına bağlıdır | K05, R3 / Kullanıcı tarafından belirtilmiş |
+| F-014 | Sürüm, güncelleme ve doğrulama değişikliklerinin geçmişi izlenebilmeli | Bilinmeyen sürümden bildirilen fakat doğrulanmayan değere, ardından teyit edilen değere geçiş ve sonraki güncelleme sentetik kayıtta ayırt edilir; önceki değer ve doğrulama durumu geçmişte korunur. Doğrulama kaynağı, tarihi ve doğrulayan bilgisinin tutulması ihtiyacı Q-06 ile değerlendirilir; onaylanan alanların kaydı ve geçmişten okunması test edilir. Güncelleme tek başına doğrulama kanıtı sayılmaz; otomatik sürüm keşfi veya uzaktan güncelleme varsayılmaz | K04, K05, R3 / Kullanıcı tarafından belirtilmiş |
 
 ### 5.5. Arıza ve servis talepleri
+
+Servis talebi ile iş emri ayrı kayıtlardır. Talebin kendi durumu ve geçmişi bulunur; iş emri durumunun değişmesi talebin otomatik kapandığı veya yeniden açıldığı anlamına gelmez. Aralarındaki ilişki Q-07, olası etkileşim kuralları Q-09 ile onaylanmalıdır.
 
 | ID | Açıklama | Test edilebilir taslak kabul kriteri | Kaynak / durum |
 | --- | --- | --- | --- |
 | F-015 | Müşteri portalından arıza ve servis talebi açılabilmeli | Yetkili müşteri kendi yetkili terminali için talep açar; kayıt tekrar görüntülenir. Yetkisiz terminal seçimi doğrudan arka uç isteğinde de reddedilir | K06 / Kullanıcı tarafından belirtilmiş |
 | F-016 | MEGA personeli e-posta veya telefon görüşmesi sonrası manuel talep açabilmeli | İç personel sentetik bir telefon bildirimi ve e-posta bildirimi için ayrı manuel kayıtlar açar; kayıt yapan kişi doğrulanır. E-posta kutusu entegrasyonu bu kriterin parçası değildir | K06 / Kullanıcı tarafından belirtilmiş |
 | F-017 | Talebi bildiren kişi ile sistemde kaydı oluşturan kişi ayrı tutulmalı | İç personelin başka kişi adına açtığı talepte iki bilgi farklı olarak saklanır ve yetkili görünümde ayrı etiketlerle gösterilir; müşterinin kendisi açtığında da alanların anlamı korunur | K07 / Kullanıcı tarafından belirtilmiş |
+| F-035 | Servis talebinin kendi mevcut durumu izlenebilmeli | Q-09 ile onaylanan durumlar kullanılarak sentetik talebin mevcut durumu kaydedilip tekrar okunur; ilişkili iş emrinin durumu ayrı gösterilir ve talebin yerine kullanılmaz. İş emri oluşturulmadan da talep durumu izlenir | R1; K06, K08 ile ilişkili / Kullanıcı tarafından belirtilmiş |
+| F-036 | Servis talebi yalnızca yetkili kullanıcı tarafından onaylanan kurallarla güncellenebilmeli | Q-01 ve Q-09 onayı sonrası yetkili kullanıcının izinli alan/durum değişikliği kaydedilir; yetkisiz kullanıcı veya izin verilmeyen geçiş doğrudan arka uç isteğinde reddedilir ve talep değişmez. Durum adları, kapanış ve yeniden açma kuralları onay öncesi belirlenmez | R1; K01, K13 ile ilişkili / Kullanıcı tarafından belirtilmiş |
+| F-037 | Talep değişikliklerinin zaman damgalı geçmişi tutulmalı | İki yetkili güncellemeden sonra talepte değişen alanların önceki/sonraki değerleri, işlemi yapan ve zaman damgaları yetkili görünümde sırayla okunur; bir durum değişikliği de senaryoya dahil edilir. Reddedilen güncelleme başarılı değişiklik gibi görünmez. Alan kapsamı Q-09, hassas bilgi ve saklama Q-17 ile onaylanır | R1 / Kullanıcı tarafından belirtilmiş |
+| F-038 | Talebin durumu ve izin verilen geçmişi müşteriye yetki dahilinde gösterilmeli | Q-09 ve Q-12 ile görünürlüğü onaylanan mevcut durum ve zaman damgalı geçmiş yetkili müşteriye gösterilir; iç notlar ve paylaşılmayan değişiklik alanları arka uç yanıtına girmez. Başka müşteri/terminalin talep durumuna ve geçmişine doğrudan istek reddedilir | R1; K11–K13 ile ilişkili / Kullanıcı tarafından belirtilmiş |
 
 ### 5.6. İş emirleri ve saha operasyonları
 
@@ -158,19 +174,11 @@ Senaryolar ihtiyaçların okunmasını kolaylaştırır; ayrıntılı kabul krit
 | F-026 | Müşteriye açık açıklamalar ile yalnızca iç personele görünür notlar kesin ayrılmalı | Aynı işte farklı sentetik içerikler kaydedilir; müşteri açık açıklamayı görür, iç notu arayüzde veya arka uç yanıtında alamaz. İç not yetkisi ayrıca matrisle belirlenir | K12, K13 / Kullanıcı tarafından belirtilmiş |
 | F-027 | Portalın güncel durumu MEGA iş kayıtlarının güncelliğini ifade etmeli | Bir iş durumu değiştirildiğinde portal yetki dahilinde son kaydedilen durumu gösterir; ekran bunu canlı sensör durumu olarak sunmaz. Yenileme yöntemi ve azami gecikme Q-12 ile belirlenir | K11, S / Kullanıcı tarafından belirtilmiş |
 
-### 5.9. Ek değerlendirme adayları
-
-K14, aşağıdaki başlıkların değerlendirilmesini ister; modül geliştirmelerini onaylamaz. Bu satırlar uygulama gereksinimi olarak ele alınmamalıdır. Kabul kriterleri değerlendirme çıktısını sınar.
+### 5.9. Ek fonksiyon önerisi
 
 | ID | Açıklama | Test edilebilir taslak kabul kriteri | Kaynak / durum |
 | --- | --- | --- | --- |
-| F-028 | Parça/stok yönetiminin kapsama alınması değerlendirilmeli | Q-18 kapsamında stok birimi, hareketler, servisle ilişki, sorumlular ve öncelik için kabul/erteleme kararı kullanıcı incelemesine sunulur; karar öncesi stok iş kuralı kesinleştirilmez | K14 / Belirsiz / bilgi gerekli |
-| F-029 | Bildirim ihtiyacı ve kanalları değerlendirilmeli | Q-18 kapsamında tetikleyici, alıcı, kanal, gizlilik ve maliyet seçenekleriyle kapsam kararı kaydedilir; ücretli kanal veya otomatik gönderim varsayılmaz | K14, K17 / Belirsiz / bilgi gerekli |
-| F-030 | Raporlama ihtiyaçları değerlendirilmeli | Q-18 kapsamında rapor amacı, veri alanı, kullanıcı kapsamı ve önceliği belirlenir; hangi raporların ilk sürüme gireceği kullanıcıya onaylatılır | K14 / Belirsiz / bilgi gerekli |
-| F-031 | Arama ihtiyacı değerlendirilmeli | Q-18 kapsamında aranacak kayıtlar ve alanlar ile erişim sınırları belirlenir; kabul edilen arama örnekleri ve kapsam dışı alanlar yazılır | K14 / Belirsiz / bilgi gerekli |
-| F-032 | QR kullanımı değerlendirilmeli | Q-18 kapsamında etiketlenecek varlık, açılacak ekran ve kimlik doğrulama davranışı belirlenir; QR üzerinden yetkisiz erişim sağlanmaması koşulu korunur | K14, K13 / Belirsiz / bilgi gerekli |
-| F-033 | Kestirimci bakım için veri uygunluğu ve kapsam değerlendirilmeli | Q-19 kapsamında sensör/telemetri varlığı, arıza geçmişi, veri kalitesi ve erişim koşulları doğrulanır; veri yetersizse geliştirme ertelenir. Sonuç olmadan algoritma, tahmin doğruluğu veya canlı SCADA entegrasyonu vaat edilmez | K15, S / Belirsiz / bilgi gerekli |
-| F-034 | Portalda son iş kaydı güncelleme zamanının gösterilmesi değerlendirilmeli | Onaylanırsa sentetik bir durum değişikliğinin kayıt zamanı portalda doğrulanır ve kullanılan saat dilimi anlaşılır biçimde belirtilir; cihazın canlı ölçüm zamanı gibi gösterilmez | Ö; K11 ve S ile ilişkili / Öneri / onay bekliyor |
+| F-034 | Onaylanırsa portalda son iş kaydı güncelleme zamanı gösterilebilmeli | Onaylanırsa sentetik bir durum değişikliğinin kayıt zamanı portalda doğrulanır ve kullanılan saat dilimi anlaşılır biçimde belirtilir; cihazın canlı ölçüm zamanı gibi gösterilmez | Ö; K11 ve S ile ilişkili / Öneri / onay bekliyor |
 
 ## 6. Gereksinim izlenebilirliği ve kabul yönetimi
 
@@ -183,7 +191,7 @@ Bölüm 5 ve 7'de her gereksinimin benzersiz kimliği, açıklaması, kabul krit
 | K03 | F-007–F-010 |
 | K04 | F-011, F-012, F-014 |
 | K05 | F-013, F-014 |
-| K06 | F-015, F-016 |
+| K06 | F-015, F-016, F-035–F-038 (R1 ile ayrıntılandırıldı) |
 | K07 | F-017 |
 | K08 | F-018–F-022 |
 | K09 | F-023 |
@@ -191,10 +199,14 @@ Bölüm 5 ve 7'de her gereksinimin benzersiz kimliği, açıklaması, kabul krit
 | K11 | F-025, F-027 |
 | K12 | F-026 |
 | K13 | F-002, F-003, F-026, N-001 |
-| K14 | F-028–F-032; yalnızca değerlendirme |
-| K15 | F-033; veri uygunluğu kararı gerekli |
+| K14 | C-001–C-005; yalnızca kapsam adayları |
+| K15 | C-006; hedef proje alanı, yöntem veri uygunluğuna bağlı |
 | K16 | N-002–N-012; ek kalite önerileri ayrıca işaretlidir |
 | K17 | N-013 |
+| R1 | F-035–F-038; talebin bağımsız yaşam döngüsü |
+| R2 | C-001–C-006; eski kimlik eşleştirmesi bölüm 8.1 |
+| R3 | F-013, F-014; Q-06 ile doğrulama ayrıntıları |
+| R4 | N-014; bölüm 2.1 ve nihai kabul |
 
 Bir gereksinim onaylandığında onaylayan kişi, tarih, ilgili kimlikler ve kabul edilen sürüm kayıt altına alınmalıdır. Bu kayıt yöntemi bir süreç önerisidir; mevcut onay varmış gibi doldurulmamıştır. Kabul kriteri eksik karara bağlıysa ilgili Q-xx çözülene kadar test tamamlandı sayılmamalıdır. Uygulama görevleri ve otomatik testler ilgili F-xxx/N-xxx kimliklerine bağlanmalıdır (A). Mimari, şema ve yetki değişiklikleri ayrıca ön onaya tabidir.
 
@@ -217,12 +229,39 @@ Sayısal eşikler ve teknik yöntemler açıkça onaylanmadıkça seçilmiş kab
 | N-011 | Kullanılabilirlik: hata ve boş durumlar kullanıcıya anlaşılır açıklanmalı | Onaylanacak akışlarda boş liste, eksik zorunlu alan ve başarısız işlem doğru mesajla gösterilir; kaydedilemeyen işlem başarılı gibi görünmez; hata ayrıntıları gizli bilgi açığa çıkarmaz | Ö; K16 ile ilişkili / Öneri / onay bekliyor |
 | N-012 | Sürdürülebilirlik: seçilen teknolojiler, sürümleri ve önemli kararlar belgelenmeli | Teknoloji seçimi onaylandıktan sonra sürüm, karar gerekçesi, lisans/maliyet ve işletim etkisi kaydedilir; henüz seçilmemiş bileşenler seçilmiş gibi gösterilmez | A; K16 ile ilişkili / Kullanıcı tarafından belirtilmiş |
 | N-013 | Maliyet: mevcut araçlar ve ücretsiz bileşenlerle ilerlenmeli; ek ücretli servis, API, lisans veya hosting kullanılmamalı | Her yeni bağımlılık/servis için kullanım koşulları ve maliyet kontrol edilir; ek ücret gerektiren seçenek uygulanmaz. İstisna önerisi varsa uygulanmadan önce kullanıcıya bildirilip açık onay alınır | K17, A / Kullanıcı tarafından belirtilmiş |
+| N-014 | Nihai ürün kabulü onaylanmış kapsamın tamamlanmasına ve teslim kanıtlarına bağlı olmalı | Onaylanan nihai kapsamdaki her gereksinimin kabul kanıtı, başarılı otomatik ve uçtan uca test çıktıları, müşteri/terminal yetki izolasyonu testleri, güvenlik kontrol sonuçları, yedek geri yükleme denemesi ve onaylanan ortamda dağıtım doğrulaması birlikte sunulur; eksik veya başarısız kanıt varsa nihai kabul tamamlandı denmez. Ölçümler ve ortam Q-13–Q-16, nihai kapsam ve kabul kararı Q-20 ile onaylanır | R4; K16 ile ilişkili / Kullanıcı tarafından belirtilmiş |
 
 ## 8. Kullanıcı ihtiyaçları ve ek önerilerin ayrımı
 
-Kullanıcı tarafından belirtilen çekirdek alanlar F-001–F-027'dir. K14'te adı geçen F-028–F-032 yalnızca değerlendirme kapsamındadır; kestirimci bakım F-033 için önce veri uygunluğu araştırması gerekir. Kullanıcının kalite ve maliyet sınırları N-001, N-008–N-013 içinde kaynaklarıyla ayrıştırılmıştır; belirsiz olanların durumu ayrıca gösterilmiştir.
+Kullanıcı tarafından belirtilen fonksiyonel alanlar F-001–F-027 ve F-035–F-038'dir; F-034 ek öneridir. K14 kapsamındaki C-001–C-005 ayrı kapsam adaylarıdır. Kestirimci bakım hedef alanı C-006'da veri uygunluğu ve yöntem kararıyla ele alınır. Kalite gereksinimleri N-001–N-014 içinde kullanıcı kaynağı, ek öneri ve belirsizlik durumlarına göre ayrıştırılmıştır.
 
 Ek öneriler F-034, N-003, N-004, N-006, N-007 ve N-011 ile bölüm 3'teki ek rol adayları ve bölüm 6'daki onay kayıt yöntemidir. Bunlar nihai onay bekler. Konum döngüsünü engelleme gibi ek ayrıntılar F-006'da açıkça öneri olarak işaretlidir. Bölüm 11'in öncelikleri de öneridir. Hiçbiri resmî MEGA prosedürü veya uygulanmış özellik değildir.
+
+R4 ile yedek geri yükleme denemesi ve güvenlik kontrolleri nihai kabul için gerekli kılınmıştır (N-014). N-006'daki ayrıntılı yedekleme politikası ile N-003'teki kontrol yöntemleri hâlâ onaya bağlıdır; nihai kabul koşulu bu ayrıntıların onaylandığı anlamına gelmez.
+
+### 8.1. Ayrı kapsam adayları ve kimlik geçişleri
+
+C-xxx kayıtları yazılım fonksiyonları veya onaylanmış geliştirme gereksinimleri değildir; değerlendirme ve karar çıktılarıdır. Gereksinim sayısına dahil edilmez. Kestirimci bakım hedeflenen proje alanıdır (K15, R2); geliştirme yöntemi ve uygulama kapsamı veri uygunluğuna bağlıdır. Hedef alanda bulunması algoritma veya gerçek zamanlı entegrasyon seçildiği anlamına gelmez. Veri uygun değilse yöntem/kapsam kullanıcıyla yeniden ele alınır ve geliştirme ertelenebilir.
+
+| Aday ID | Değerlendirilecek konu | Karar çıktısının doğrulama ölçütü | Kaynak / durum |
+| --- | --- | --- | --- |
+| C-001 | Parça/stok yönetimi | Q-18 kapsamında stok birimi, hareketler, servis ilişkisi, sorumlular ve öncelik için kapsam kararı kullanıcı incelemesine sunulur | K14, R2 / Belirsiz / bilgi gerekli |
+| C-002 | Bildirimler | Q-18 kapsamında tetikleyici, alıcı, kanal, gizlilik ve maliyet seçenekleriyle kapsam kararı kaydedilir; ücretli kanal veya otomatik gönderim varsayılmaz | K14, K17, R2 / Belirsiz / bilgi gerekli |
+| C-003 | Raporlama | Q-18 kapsamında rapor amacı, alanları, kullanıcı kapsamı ve önceliği belirlenir; seçilen raporlar kullanıcı onayına sunulur | K14, R2 / Belirsiz / bilgi gerekli |
+| C-004 | Arama | Q-18 kapsamında aranacak kayıt/alanlar ve erişim sınırlarıyla birlikte örnek senaryolar ve kapsam dışı alanlar yazılır | K14, R2 / Belirsiz / bilgi gerekli |
+| C-005 | QR | Q-18 kapsamında etiketlenecek varlık, açılacak ekran ve kimlik doğrulama davranışı belirlenir; yetkisiz erişim sağlanmaması koşulu korunur | K14, K13, R2 / Belirsiz / bilgi gerekli |
+| C-006 | Kestirimci bakım hedef alanının yöntem ve veri uygunluğu | Q-19 kapsamında sensör/telemetri, arıza geçmişi, veri kalitesi, erişim ve hedef karar problemi doğrulanır; uygulanabilir yöntem/kapsam veya erteleme kararı kullanıcıya sunulur. Kanıt olmadan algoritma, tahmin doğruluğu veya canlı SCADA entegrasyonu vaat edilmez | K15, S, R2 / Belirsiz / bilgi gerekli |
+
+Eski kimlikler yalnızca tarihsel eşleştirme için aşağıda tutulur; başka gereksinimlere atanmaz.
+
+| Emekli fonksiyonel ID | Yeni kapsam adayı ID | Konu |
+| --- | --- | --- |
+| F-028 | C-001 | Parça/stok |
+| F-029 | C-002 | Bildirim |
+| F-030 | C-003 | Raporlama |
+| F-031 | C-004 | Arama |
+| F-032 | C-005 | QR |
+| F-033 | C-006 | Kestirimci bakım |
 
 ## 9. Kapsam dışı veya henüz kararlaştırılmamış konular
 
@@ -247,21 +286,21 @@ Sorulara gerçek müşteri verisi veya gizli bilgi paylaşmadan, süreç ve sent
 | Q-03 | Konum adlandırma ve taşıma kuralları nedir? Döngü/terminal dışı üst konum engeli önerileri kabul ediliyor mu? Pratik derinlik/hacim nedir? | F-006; sabit iş derinliği varsayılmadan ölçek ve bütünlük kararları | Kullanıcı ve saha temsilcileri |
 | Q-04 | Cihaz kimliği nasıl tanımlanır? Hangi alanlar zorunlu, bilinmeyen veya tekrarlı olabilir? Kurulum konumu bilinmiyorsa ne yapılır? | F-007, F-008; seri numarası varmış veya benzersizmiş gibi varsayım yapılamaz | Kullanıcı ve envanter sorumlusu |
 | Q-05 | Cihaz yaşam döngüsü, taşıma yetkileri, terminal/müşteri değişimi ve geçmiş düzeltme kuralları nelerdir? | F-009, F-010; durum ve taşıma akışı öncesi karar | Kullanıcı ve operasyon temsilcileri |
-| Q-06 | Ürün ve kurulum kimlikleri, aynı terminalde çoklu kurulum, sürüm doğrulama kaynağı ve güncelleme kayıt alanları nelerdir? | F-011–F-014; sürüm değeri uydurulmadan ayrıntılar belirlenir | Kullanıcı ve yazılım ekibi |
+| Q-06 | Ürün/kurulum kimlikleri ve çoklu kurulum kuralları nelerdir? Bilinmiyor, doğrulanmadı ve doğrulandı arasındaki geçişleri hangi yöntem/kanıt doğrular? Doğrulama kaynağı, tarihi ve doğrulayan bilgisi tutulacak mı; hangileri zorunlu, kim kaydedebilir ve nasıl düzeltilebilir? Güncelleme sonrası yeniden doğrulama nasıl yapılır? | F-011–F-014; yöntem ve zorunlu alanlar onaylanmadan kesinleşmez; otomatik keşif varsayılmaz | Kullanıcı ve yazılım ekibi |
 | Q-07 | Talep–iş emri ilişkisinin çokluğu nedir? Talep olmadan iş emri açılır mı? Birden fazla sorumlu atanır mı? | F-018, F-019; ilişki ve atama kuralları öncesi karar | Kullanıcı ve teknik servis ekibi |
 | Q-08 | Resmî ziyaret/çalışma raporu alanları, bildiren kişinin bilgileri ve gerekli kanıtlar nelerdir? Planlanan/gerçekleşen ayrımı nasıl yapılır? | F-015–F-017, F-020, F-021; örnek saha formu tek başına yeterli kaynak değildir | Teknik servis ekibi ve kullanıcı |
-| Q-09 | Talep ve iş durumları, geçiş yetkileri, yeniden açma, kapanış ve müşteri onayı süreçleri nelerdir? | F-022, F-027; resmî süreç doğrulanmadan sabit akış kurulamaz | Teknik servis ekibi ve kullanıcı |
+| Q-09 | Servis talebi ve iş emri için ayrı durumlar, geçiş yetkileri, kapanış/yeniden açma ve müşteri onayı kuralları nelerdir? Birinin değişmesi diğerini etkiler mi? Talepte güncellenebilir alanlar ve zaman damgalı geçmiş kapsamı nedir? | F-022, F-027, F-035–F-038; resmî süreç doğrulanmadan durum adları veya otomatik eşleme kurulamaz; saklama Q-17 ile belirlenir | Teknik servis ekibi ve kullanıcı |
 | Q-10 | Bakım planının kapsamı, periyotları, tetikleyicileri, erteleme kuralları ve gerçekleşme kanıtı nedir? | F-023; takvim veya ölçüm tetiklemesi varsayılmaz | Bakım/teknik servis temsilcileri |
 | Q-11 | Terminal ve cihaz devreye alma aşamaları, sorumluları ve tamamlanma koşulları nelerdir? | F-024; zorunlu kontrol listesi onaylanmadan belirlenemez | Teknik servis ekibi ve kullanıcı |
-| Q-12 | Portalda hangi alanlar/durumlar paylaşılır? Yenileme yöntemi, kabul edilen gecikme ve güncelleme zamanı gösterimi nedir? | F-025–F-027, F-034; iç notlar her durumda korunur | Kullanıcı ve müşteri ilişkileri temsilcisi |
+| Q-12 | Portalda hangi alanlar/durumlar ve talep değişiklik geçmişinin hangi bölümleri paylaşılır? Yenileme yöntemi, kabul edilen gecikme ve güncelleme zamanı gösterimi nedir? | F-025–F-027, F-034, F-038; iç notlar her durumda korunur | Kullanıcı ve müşteri ilişkileri temsilcisi |
 | Q-13 | Kullanıcı/eşzamanlı oturum sayısı, kayıt hacmi, büyüme beklentisi ve ölçülebilir yanıt süresi hedefleri nelerdir? | N-005; yük testi koşulları belirlenmeden kapasite taahhüdü verilemez | Kullanıcı ve altyapı sorumlusu |
 | Q-14 | Sunucu/ağ ortamı, internet/VPN, kimlik doğrulama yöntemi, güvenlik kontrolleri ve işletim sorumluları nelerdir? Hangi teknolojiler onaylanacak? | N-002, N-003, N-010, N-012; mimari ve yetki tasarımı ayrıca ön onay ister | Kullanıcı ve altyapı sorumlusu |
 | Q-15 | Erişilebilirlik hedef seviyesi, desteklenen tarayıcı/ekranlar ve yardımcı araç senaryoları nelerdir? | N-004, N-011; doğrulama kapsamı onaylanmalı | Kullanıcı ve hedef kullanıcı temsilcileri |
 | Q-16 | Yedekleme sorumlusu, sıklık, konum, saklama süresi, kabul edilebilir veri kaybı ve kurtarma süresi nedir? | N-006; işletim ve geri yükleme kabulü öncesi karar | Kullanıcı ve altyapı sorumlusu |
 | Q-17 | Hangi olaylar denetlenir; log, iş kaydı ve kişisel bilgiler ne kadar saklanır? Kim görebilir/düzeltebilir? Silme/arşivleme nasıl onaylanır? | N-007; geçmiş, saklama ve silme tasarımından önce karar | Kullanıcı ve ilgili şirket sorumluları |
-| Q-18 | Stok, bildirim, rapor, arama ve QR için somut kullanım senaryoları, ilk sürüm ihtiyacı ve öncelik nedir? | F-028–F-032; her aday için ayrı kapsam kararı gerekir | Kullanıcı ve operasyon temsilcileri |
-| Q-19 | Sensör/telemetri gerçekten var mı? Arıza geçmişi ne kadar güvenilir ve erişilebilir? Veri kalitesi ile hedef karar problemi nedir? | F-033; uygun veri ve hedef olmadan kestirimci bakım uygulaması seçilemez | Kullanıcı ve teknik/veri sorumluları |
-| Q-20 | İlk sürümde hangi gereksinimler kabul edilecek ve kimin hangi kayıtla nihai onayı alınacak? | Tüm belge; geliştirme kapsamı ve önceliklerin kesinleşmesi | Kullanıcı |
+| Q-18 | Stok, bildirim, rapor, arama ve QR için somut kullanım senaryoları, ilk sürüm ihtiyacı ve öncelik nedir? | C-001–C-005; her aday için ayrı kapsam kararı gerekir | Kullanıcı ve operasyon temsilcileri |
+| Q-19 | Sensör/telemetri gerçekten var mı? Arıza geçmişi ne kadar güvenilir ve erişilebilir? Veri kalitesi ile hedef karar problemi nedir? Hedeflenen kestirimci bakım alanında hangi yöntem/kapsam uygulanabilir? | C-006; uygun veri ve hedef olmadan geliştirme yöntemi seçilemez | Kullanıcı ve teknik/veri sorumluları |
+| Q-20 | İlk sürüm alt kümesi ve nihai onaylı kapsam hangileridir? Nihai kabulü kim, hangi kanıtlarla verecek? Otomatik ve uçtan uca test kapsamı ile N-014 teslim kontrolü nasıl onaylanacak? | Tüm belge, özellikle N-014; ilk sürüm kabulü tüm projenin kabulü sayılmaz | Kullanıcı |
 
 ## 11. Önceliklendirme önerisi ve bağımlılıklar
 
@@ -271,11 +310,13 @@ Bu sıralama bir teslimat taahhüdü veya onaylanmış geliştirme planı değil
 | --- | --- | --- | --- |
 | 0 | Kapsam, rol matrisi, veri sınırları ve temel işletim kararları | Q-01–Q-04, Q-13–Q-17, Q-20; AGENTS.md | Kabul edilen gereksinim kimlikleri, açık engeller ve ayrıca onaylanacak mimari görevleri |
 | 1 | Erişim izolasyonu, müşteri/terminal/konum ve temel envanter | F-001–F-014; Q-05, Q-06; güvenlik ve test ölçütleri | Sentetik veriyle envanter akışları ve olumsuz erişim testleri |
-| 2 | Talep, iş emri, atama, saha kaydı ve müşteri görünürlüğü | F-015–F-022, F-025–F-027; Q-07–Q-09, Q-12; sıra 1'in veri/erişim temeli | Portal ve iç çalışma akışlarının birlikte doğrulanması; iç not sızmaması |
+| 2 | Talep, iş emri, atama, saha kaydı ve müşteri görünürlüğü | F-015–F-022, F-025–F-027, F-035–F-038; Q-07–Q-09, Q-12; sıra 1'in veri/erişim temeli | Talep ve iş emri durumlarının ayrı doğrulanması; portalda iç not sızmaması |
 | 3 | Planlı bakım ve devreye alma ayrıntıları | F-023, F-024; Q-10, Q-11; onaylı envanter ve iş akışları | Plan/gerçekleşme ayrımı ve onaylı devreye alma senaryoları |
-| 4 | Seçilen ek ihtiyaçlar | F-028–F-032; Q-18; her aday için kapsam ve maliyet değerlendirmesi | Kullanıcı tarafından kabul/erteleme kararı; seçilenler için ayrı gereksinimler |
-| 5 | Kestirimci bakım uygunluk araştırması | F-033; Q-19; veri varlığı/kalitesi ve erişim izni | Devam/erteleme kararı; algoritma veya canlı entegrasyon taahhüdü yok |
+| 4 | Ek kapsam adaylarının değerlendirilmesi | C-001–C-005; Q-18; her aday için kapsam ve maliyet değerlendirmesi | Kullanıcı tarafından kabul/erteleme kararı; seçilenler için ayrı gereksinimler |
+| 5 | Hedeflenen kestirimci bakım alanının veri/yöntem araştırması | C-006; Q-19; veri varlığı/kalitesi ve erişim izni | Yöntem/kapsam veya erteleme kararı; algoritma veya canlı entegrasyon taahhüdü yok |
 
 Güvenlik, veri izolasyonu ve otomatik testler her aşamanın parçasıdır. Yedekleme, erişilebilirlik ve işletim hedefleri erken kararlaştırılmalı, yayımlama öncesinde onaylanan ortamda doğrulanmalıdır. Bunların doğrulanması yalnızca son aşamaya bırakılmamalıdır.
+
+Bu aşamaların veya bir MVP'nin bitirilmesi nihai ürün kabulü yerine geçmez; tamamlanma kararı bölüm 2.1 ve N-014'teki koşullara göre verilir.
 
 İlk önerilen adım, kullanıcıyla bu taslağın ve Q-01, Q-02, Q-07–Q-11, Q-14, Q-20 kararlarının incelenmesidir. Yanıtlar sonrasında kullanıcı izniyle gereksinim belgesi güncellenebilir; henüz teknoloji seçimi veya uygulama geliştirmesine geçilmemelidir.
