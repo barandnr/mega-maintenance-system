@@ -31,7 +31,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-h-dvh flex-col lg:ml-[272px]">
-        <header className="flex h-[84px] shrink-0 items-center justify-between gap-4 border-b bg-card px-5 sm:px-8 lg:px-10">
+        <header className="flex h-[72px] shrink-0 lg:h-[84px] items-center justify-between gap-4 border-b bg-card px-5 sm:px-8 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
@@ -74,7 +74,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[1440px] flex-1 px-5 py-8 focus:outline-none sm:px-8 lg:px-10 lg:py-10"
+          className="mx-auto w-full max-w-[1440px] flex-1 px-5 py-6 focus:outline-none sm:px-8 lg:px-10 lg:py-10"
         >
           {children}
         </main>

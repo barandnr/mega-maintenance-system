@@ -8,13 +8,13 @@ export function HealthPage() {
 
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-5 lg:mb-9">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 lg:mb-8">
         <div>
-          <p className="mb-3 flex items-center gap-2 text-[11px] font-bold tracking-[0.12em] text-secondary-text">
+          <p className="mb-2 flex items-center gap-2 text-[11px] font-bold tracking-[0.12em] text-secondary-text">
             <Activity size={14} aria-hidden="true" /> SİSTEM DURUMU
           </p>
           <h1 className="text-[30px] leading-tight sm:text-[38px]">Genel Bakış</h1>
-          <p className="mt-3 max-w-[560px] text-sm leading-6 text-muted-foreground">
+          <p className="mt-2 max-w-[560px] text-sm leading-6 text-muted-foreground">
             Çalışma alanınızın uygulama sunucusu bağlantısını kontrol edin.
           </p>
         </div>
@@ -33,10 +33,10 @@ export function HealthPage() {
         </div>
       </div>
 
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_288px]">
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_288px]">
         <HealthConnectionCard status={status} onRefresh={refresh} />
 
-        <aside aria-labelledby="scope-title" className="surface p-6">
+        <aside aria-labelledby="scope-title" className="surface min-w-0 p-6">
           <span className="mb-5 flex size-10 items-center justify-center rounded-lg bg-accent text-brand dark:text-primary">
             <Info size={18} aria-hidden="true" />
           </span>
