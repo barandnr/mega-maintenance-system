@@ -9,7 +9,7 @@ export function App() {
       {window.location.pathname === '/' ? (
         <HealthPage />
       ) : (
-        <section className="rounded-xl border bg-card p-8">
+        <section className="surface p-8">
           <FileQuestion className="mb-5 text-muted-foreground" aria-hidden="true" />
           <h1 className="text-2xl font-semibold">Sayfa bulunamadı</h1>
           <p className="mt-3 text-sm text-muted-foreground">

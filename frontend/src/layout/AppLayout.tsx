@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/sheet'
 import { ThemeToggle } from '@/theme/ThemeToggle'
 import { Navigation } from './Navigation'
+import { Brand } from './Brand'
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -23,14 +24,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
         İçeriğe geç
       </a>
       <aside
-        className="fixed inset-y-0 left-0 z-30 hidden w-[252px] overflow-y-auto lg:block"
+        className="fixed inset-y-0 left-0 z-30 hidden w-[272px] overflow-y-auto border-r lg:block"
         aria-label="Çalışma alanı menüsü"
       >
         <Navigation />
       </aside>
 
-      <div className="lg:ml-[252px]">
-        <header className="flex h-[76px] items-center justify-between gap-4 border-b bg-card px-5 sm:px-8 lg:px-10">
+      <div className="flex min-h-dvh flex-col lg:ml-[272px]">
+        <header className="flex h-[84px] shrink-0 items-center justify-between gap-4 border-b bg-card px-5 sm:px-8 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
@@ -43,7 +44,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <Menu aria-hidden="true" />
                 </Button>
               </SheetTrigger>
-              <SheetContent className="border-0 bg-[#102820] p-0 text-white">
+              <SheetContent className="border-0 p-0">
                 <SheetTitle className="sr-only">Çalışma alanı menüsü</SheetTitle>
                 <SheetDescription className="sr-only">
                   Genel bakış ve geliştirilmesi planlanan modüller.
@@ -51,19 +52,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <Navigation onNavigate={() => setMenuOpen(false)} />
               </SheetContent>
             </Sheet>
-            <div className="flex min-w-0 items-center gap-2 text-[12px] sm:gap-3">
-              <span className="hidden text-muted-foreground sm:inline">Çalışma Alanı</span>
-              <ChevronRight
-                className="hidden size-3.5 text-muted-foreground sm:block"
-                aria-hidden="true"
-              />
-              <span className="truncate font-medium">
+            <div className="lg:hidden">
+              <Brand compact />
+            </div>
+            <div className="hidden min-w-0 items-center gap-3 text-[13px] lg:flex">
+              <span className="text-muted-foreground">Çalışma Alanı</span>
+              <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span className="truncate font-bold text-heading">
                 {window.location.pathname === '/' ? 'Genel Bakış' : 'Sayfa bulunamadı'}
               </span>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden border-r pr-4 text-[11px] text-muted-foreground md:inline">
+            <span className="hidden border-r pr-4 text-[12px] text-secondary-text md:inline">
               MEGA Maintenance System
             </span>
             <ThemeToggle />
@@ -73,7 +74,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-[1460px] px-5 py-8 focus:outline-none sm:px-8 lg:px-10 lg:py-10"
+          className="mx-auto w-full max-w-[1440px] flex-1 px-5 py-8 focus:outline-none sm:px-8 lg:px-10 lg:py-10"
         >
           {children}
         </main>
