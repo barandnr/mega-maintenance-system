@@ -181,3 +181,97 @@ Sürüm ve uyumluluk kaynakları
 - [Coverlet VSTest uyumluluğu](https://github.com/coverlet-coverage/coverlet/blob/master/Documentation/VSTestIntegration.md)
 - [PostgreSQL 18 belgeleri](https://www.postgresql.org/docs/18/)
 - [Npgsql EF Core sağlayıcısı bağımlılıkları](https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL/10.0.3)
+
+## PR #9 frontend temeli
+
+Kullanıcının PR #9 görevi React, strict TypeScript, Vite, Tailwind CSS, shadcn/ui,
+Lucide, Vitest ve React Testing Library ile ilk arayüz temelini onaylar.
+Frontend `frontend/` altında ayrı bir npm projesidir.
+
+| Dizin | Sorumluluk |
+| --- | --- |
+| `src/app` ve `src/main.tsx` | Başlangıç, kök sayfa ve bilinmeyen yol görünümü |
+| `src/layout` | Masaüstü navigasyonu, mobil menü ve ortak sayfa düzeni |
+| `src/components/ui` | Uygulamada kullanılan shadcn/ui Button ve Sheet kaynakları |
+| `src/api` | Sağlık endpoint'i istemcisi ve yanıt doğrulaması |
+| `src/theme` | Açık/koyu tema, başlangıç tercihi ve tarayıcıda kalıcılık |
+| `src/health` | Bağlantı isteğinin yaşam döngüsü ve sağlık ekranı |
+| `src/test` ve `*.test.*` | Test ortamı ve davranış testleri |
+| `e2e` | Gerçek tarayıcıda frontend ve backend birlikte doğrulaması |
+
+İlk etkin sayfa `/` yolundaki Genel Bakış'tır. Bilinmeyen yol, geri dönüş
+bağlantılı bir bulunamadı görünümü sunar. Navigasyondaki iş modülleri native
+disabled düğmelerdir ve geliştirilme durumu açıkça etiketlenir. Bu aşamanın
+yönlendirmesi normal bağlantılarla yapılır. Modül sayfalarının rota tasarımı,
+ilgili onaylı görevlerde genişletilecektir.
+
+API istemcisi yalnız göreli `/api/health` yolunu çağırır. Vite geliştirme proxy'si
+tek `MEGA_BACKEND_URL` ayarından hedef adresi alır. Varsayılan yerel hedef 5202
+portudur. Sağlıklı JSON, bağlantı/HTTP hatası ve beklenmeyen içerik ayrı sonuçlar
+olarak ekrana yansır. Sunucunun ham hata içeriği arayüzde gösterilmez. İstekler
+önbelleksizdir, sekiz saniye sonra iptal edilir ve ekran kapanırken temizlenir.
+
+Tema için yalnız uygulama düzeyindeki React Context kullanılır. Tarayıcıda
+saklanan açık/koyu seçim önceliklidir. Kayıt yoksa sistemin başlangıç tercihi
+kullanılır. Depolama engellendiğinde açık sekmede tema değiştirme çalışır.
+Mobil Sheet, Radix odak yönetimi ve Escape ile kapanma davranışını kullanır.
+İkon düğmelerinin Türkçe erişilebilir adları ve sayfanın başında içerik atlama
+bağlantısı vardır. Yazı tipi Inter yerel paket dosyalarından sunulur.
+
+shadcn CLI 4.23.0 ile Button ve Sheet kaynakları alındı. Uygulamada kullanılan
+varyantlar ve sol mobil menü davranışı korundu. Kullanılmayan genel bileşen
+yardımcıları kaldırıldı. Kaynakların MIT lisansı `src/components/ui/LICENSE`
+dosyasında tutulur. İlgili Radix paketleri doğrudan seçildi.
+
+### Frontend sürümleri ve uyumluluk
+
+| Bileşen | Sürüm |
+| --- | --- |
+| Node.js / npm | Yerelde doğrulanan 26.13.1 / 11.20.0 |
+| React / React DOM | 19.3.1 |
+| TypeScript | 6.0.3 |
+| Vite / React eklentisi | 8.3.8 / 6.3.0 |
+| Tailwind CSS / Vite eklentisi | 4.3.5 / 4.3.5 |
+| Lucide React | 1.72.0 |
+| Radix Dialog / Slot | 1.3.1 / 1.5.0 |
+| Vitest / V8 coverage | 5.1.0 / 5.1.0 |
+| React Testing Library / user-event | 16.3.3 / 14.6.10 |
+| jest-dom / jsdom | 7.0.1 / 31.0.1 |
+| ESLint / TypeScript ESLint | 10.14.0 / 8.72.2 |
+| Playwright | 1.65.0 |
+| Inter font paketi | 5.3.0 |
+| Kaynak biçimlendirmede kullanılan Prettier | 3.10.1 |
+| actions/setup-node | v7.1.0 |
+
+TypeScript ESLint 8.72.2'nin ilan ettiği TypeScript aralığı `>=4.8.4 <6.1.0`
+olduğu için TypeScript 6.0.3 seçildi. Vite, Vitest ve coverage sağlayıcısının
+kararlı sürüm/peer bağımlılıkları kontrol edildi. Doğrudan sürümler sabittir ve
+transitif grafik npm kilit dosyasındadır.
+
+ESLint araç zincirinin getirdiği `minimatch` sürümü için npm audit uyarısı
+alındı. `minimatch` 11.0.8 override'ı uygulandı. Değişiklik TypeScript, lint,
+build, component ve tarayıcı testleriyle doğrulanır. Bu bağımlılık geliştirme
+araçlarına aittir. Uyarı kaynağı
+[minimatch güvenlik bildirimi](https://github.com/advisories/GHSA-g3hv-75wg-m249).
+
+Frontend line coverage eşiği minimum %81'dir. `src/` altındaki ölçülebilir
+uygulama kodu, başlangıç dosyası ve UI kaynakları dahildir. Test/kurulum dosyaları
+ölçüm dışındadır. Tarayıcı smoke testleri gerçek backend'e proxy üzerinden
+bağlanır. Ağ hatası ve bozuk yanıt senaryolarında yalnız testlere ait istek
+yanıtları değiştirilir. Standart Chromium masaüstü ve mobil görünüm doğrulanır.
+
+Frontend CI ayrı workflow ve standart Ubuntu işiyle çalışır. Başarısız test veya
+coverage eşiği işi başarısız yapar. İşin süre sınırı 15 dakika, artifact saklama
+süresi bir gündür. Backend'in kendi workflow'u ve test düzeni devam eder.
+
+İş modüllerinin yetki ve veri kapsamı mevcut AK/IK/KD/PA/SV kararlarına bağlıdır.
+Terminal işletmesi ile sağlayıcı ayrımı bu teknik temel aşamasında yeni rol veya
+erişim hakkına dönüştürülmez. Üretim barındırma, kimlik doğrulama ve müşteri
+portalının güvenlik uygulaması sonraki onaylı görevlerde ele alınacaktır.
+
+Frontend kaynakları
+
+- [Vite başlangıç ve Node uyumluluğu](https://vite.dev/guide/)
+- [shadcn/ui Vite kurulumu](https://ui.shadcn.com/docs/installation/vite)
+- [Vitest coverage](https://vitest.dev/guide/coverage.html)
+- [Playwright test sunucuları](https://playwright.dev/docs/test-webserver)
