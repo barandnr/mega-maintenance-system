@@ -25,7 +25,7 @@ function SheetContent({
       >
         {children}
         <SheetPrimitive.Close
-          className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-md text-[#d8e6df] hover:bg-white/10"
+          className="absolute top-3 right-3 flex size-9 items-center justify-center rounded-lg text-foreground hover:bg-accent"
           aria-label="Menüyü kapat"
         >
           <X size={18} aria-hidden="true" />

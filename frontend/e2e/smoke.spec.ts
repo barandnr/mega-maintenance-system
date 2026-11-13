@@ -1,21 +1,40 @@
 import { expect, test } from '@playwright/test'
 
-test('opens the application and reaches the real ASP.NET backend through the Vite proxy', async ({ page }) => {
-  const response = page.waitForResponse((result) => new URL(result.url()).pathname === '/api/health' && result.status() === 200)
+test('opens the application and reaches the real ASP.NET backend through the Vite proxy', async ({
+  page,
+}) => {
+  const response = page.waitForResponse(
+    (result) => new URL(result.url()).pathname === '/api/health' && result.status() === 200,
+  )
   await page.goto('/')
   expect(await (await response).json()).toEqual({ status: 'healthy' })
   await expect(page.getByRole('heading', { name: 'Genel Bakış', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'MEGA Maintenance System ana sayfa' })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Bağlantı başarılı')
   await expect(page.getByRole('button', { name: 'Yeniden kontrol et' })).toBeEnabled()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
 })
 
 test('keeps planned modules inactive on desktop and mobile', async ({ page, isMobile }) => {
   await page.goto('/')
   if (isMobile) await page.getByRole('button', { name: 'Menüyü aç' }).click()
   const navigation = page.getByRole('navigation', { name: 'Ana navigasyon' })
-  await expect(navigation.getByRole('link', { name: 'Genel Bakış' })).toHaveAttribute('aria-current', 'page')
-  for (const name of ['Terminaller', 'Fiziksel Envanter', 'Yazılım Envanteri', 'Servis Talepleri', 'İş Emirleri', 'Bakım Planları', 'Raporlar', 'Ayarlar']) {
+  await expect(navigation.getByRole('link', { name: 'Genel Bakış' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+  for (const name of [
+    'Terminaller',
+    'Fiziksel Envanter',
+    'Yazılım Envanteri',
+    'Servis Talepleri',
+    'İş Emirleri',
+    'Bakım Planları',
+    'Raporlar',
+    'Ayarlar',
+  ]) {
     await expect(navigation.getByRole('button', { name })).toBeDisabled()
   }
   if (isMobile) {
@@ -62,12 +81,68 @@ test('shows a safe connection error and recovers on retry', async ({ page }) => 
 })
 
 test('shows an unexpected response safely', async ({ page }) => {
-  await page.route('**/api/health', (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ detail: 'synthetic internal detail' }),
-  }))
+  await page.route('**/api/health', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ detail: 'synthetic internal detail' }),
+    }),
+  )
   await page.goto('/')
   await expect(page.getByRole('status')).toContainText('Beklenmeyen yanıt')
   await expect(page.getByText('synthetic internal detail')).toHaveCount(0)
+})
+
+test('keeps the corporate palette readable in light and dark themes', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await page.goto('/')
+  await expect(page.getByRole('status')).toContainText('Bağlantı başarılı')
+  await expect(page.getByRole('heading', { name: 'Genel Bakış', exact: true })).toHaveCSS(
+    'color',
+    'rgb(13, 95, 111)',
+  )
+
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'dark') {
+      await page.getByRole('button', { name: 'Koyu temaya geç' }).click()
+      await expect(page.locator('html')).toHaveClass('dark')
+      await expect(page.getByRole('button', { name: 'Yeniden kontrol et' }))
+        .toHaveCSS('background-color', 'rgb(157, 223, 227)')
+      await expect(page.getByRole('button', { name: 'Yeniden kontrol et' }))
+        .toHaveCSS('color', 'rgb(11, 53, 64)')
+    }
+    const pairs = await page.evaluate(() => {
+      const heading = getComputedStyle(document.querySelector('h1')!)
+      const body = getComputedStyle(document.body)
+      const button = getComputedStyle(document.querySelector('button[data-variant="default"]')!)
+      const sidebar = getComputedStyle(document.querySelector('.sidebar')!)
+      const secondary = getComputedStyle(document.querySelector('.sidebar .text-secondary-text')!)
+      const navigation = getComputedStyle(
+        document.querySelector('.navigation-link[aria-current="page"]')!,
+      )
+      return [
+        [heading.color, body.backgroundColor],
+        [button.color, button.backgroundColor],
+        [secondary.color, sidebar.backgroundColor],
+        [navigation.color, navigation.backgroundColor],
+      ]
+    })
+
+    for (const [foreground, background] of pairs) {
+      const luminance = (color: string) => {
+        const channels = color
+          .match(/[\d.]+/g)!
+          .slice(0, 3)
+          .map(Number)
+          .map((value) => {
+            const channel = value / 255
+            return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+          })
+        return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722
+      }
+      const levels = [luminance(foreground!), luminance(background!)]
+      const contrast = (Math.max(...levels) + 0.05) / (Math.min(...levels) + 0.05)
+      expect(contrast, `${theme} text contrast`).toBeGreaterThanOrEqual(4.5)
+    }
+  }
 })

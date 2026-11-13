@@ -14,3 +14,6 @@ frontend/dist/
 frontend/coverage/
 frontend/playwright-report/
 frontend/test-results/
+frontend/src/assets/branding/**/*.ttf
+frontend/src/assets/branding/**/*.otf
+frontend/src/assets/branding/Mega Renkli Logo J-fotor-bg-remover-20251117135435.png
