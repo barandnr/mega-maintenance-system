@@ -1,0 +1,50 @@
+# Güvenlik karar sicili
+
+Durum: **Açık / Onay bekliyor**, 13 Kasım 2026. Satırlar mevcut açık kararları
+yeniden numaralandırmaz veya kapatmaz. Öneri seçeneği kabul edilmiş politika değildir.
+Bu belgenin veya PR'ın merge edilmesi aşağıdaki seçimleri onaylamaz.
+
+Kaynaklar: [müşteri kararları](AUTHORIZATION_MODEL.md),
+[iç personel kararları](INTERNAL_AUTHORIZATION_MODEL.md),
+[paydaş kararları](STAKEHOLDER_MODEL.md), [gereksinimler](REQUIREMENTS.md),
+[kabul geçmişi ve açık alt ayrıntılar](DOMAIN_DECISIONS.md).
+
+Bilinenler: AM-01/02 tek terminal; AM-03 sınırlı devir; AM-06 müşteri iç not yasağı;
+AM-07 varsayılan ret. İç model T8 müşteri hesabına iç rolü yasaklar.
+DD-01–DD-07 kabul geçmişi korunur; SV-01–SV-03 sağlayıcı bağlamında yeniden
+doğrulama bekler. P/IP matrisleri ve IR rol adayları onaylanmış değildir.
+
+| Konu / mevcut ID | Mevcut bilinen karar | Açık bilgi | Önerilen seçenek | Alternatifler | Güvenlik etkisi | Onay / durum |
+| --- | --- | --- | --- | --- | --- | --- |
+| Kullanıcı oluşturma — AK-01, IK-04/06/07 | Müdürün çalışan izni yönetmesi hesap açma hakkı değildir | Kim, hangi sınıftaki hesapları açar/pasifleştirir? | Açık hedef kapsamlı yönetici; herkese açık kayıt olmaması | Onaylı davet veya mevcut dizin provizyonu | Kendini kaydetmeyle kuruluş/rol yükseltmesini engeller | Gerekli; Açık / Onay bekliyor |
+| İlk yönetici — IK-07 | Otomatik sınırsız yönetici onaylanmadı | Bootstrap operatörü ve teslim süreci kimde? | Denetlenen tek seferlik kontrollü araç | Mevcut güvenli dizinden kontrollü atama | Açık bootstrap ve ortak parola riski | Gerekli; Açık / Onay bekliyor |
+| Müdür atama — AK-01, IK-04 | Müdür başka rol veya terminal veremez | Müdürü kim atar/değiştirir; kaç müdür olabilir? | Açık yönetim sınırıyla atama | Ayrı onaylayanlı atama | Devir zincirinin kontrolsüz büyümesini önler | Gerekli; Açık / Onay bekliyor |
+| MEGA kapsamı — IK-01/02/07 | Personel veya iş ataması sınırsız terminal erişimi değildir | Atayan, süre, yeni terminal ve iş devri etkisi? | Ayrı açık terminal kapsamı | Kararla sınırlı süreli iş kapsamı | İşlem ve kapsamın çapraz birleşmesini engeller | Gerekli; Açık / Onay bekliyor |
+| Müşteri/personel hesabı — AK-02, IK-09 | Müşteri hesabı iç rol/IP izni alamaz | Aynı gerçek kişi için kimlik bağı nasıl kurulacak? | Ayrı müşteri ve iç hesap/oturum bağlamı | Ortak kişi kaydı altında ayrı güvenlik hesapları | İç yetkinin müşteri oturumuna taşınması önlenmeli | Gerekli; Açık / Onay bekliyor |
+| Çoklu rol — AK-02/07, IK-05 | Rol adı yeterli değil; kontrolsüz birleşim yok | Çatışma, açık ret, kaynak kaldırma nasıl işler? | Bağımsız onaylı izin-kapsam yolları | İlk aşamada tek rol; onaylı görev ayrılığı | A iznini B kapsamına yayma riski | Gerekli; Açık / Onay bekliyor |
+| Parola/oturum — AK-09, IK-09, Q-14 | Yöntem ve sayısal politika seçilmedi | Hosting, süre, reset kanalı, lockout, cihaz sayısı? | Identity/PostgreSQL + aynı origin cookie, sunucuda iptal | Ücretsiz doğrulanmış OIDC altyapısı; ayrı istemci gerekirse token | CSRF, hesap keşfi, eski cookie ve kurtarma riski | Gerekli; Açık / Onay bekliyor |
+| MFA — AK-09, IK-09 | MFA zorunluluğu seçilmedi | Kimlere ve hangi işlemlerde; kayıp cihaz kurtarması? | İç/yönetici hesaplarda ücretsiz TOTP veya uygun passkey değerlendirmesi | Tüm hesaplar veya onaylı risk bazlı kapsam | MFA sıfırlama zayıfsa ikinci faktör aşılır | Gerekli; Açık / Onay bekliyor |
+| Sağlayıcı portalı — PA-01/03, SV-01–03 | İlişki otomatik hesap/erişim değildir | Gerçek kullanım ve özel izin ihtiyacı var mı? | Doğrulama gelene kadar yeni sağlayıcı rolü açmama | Ayrı onaylı sınırlı portal; ayrıca kapsam PR'ı gerekir | DD-07 üzerinden izinsiz veri paylaşımı riski | Gerekli; Açık / Onay bekliyor |
+| Yetki kaldırma — AK-05/06/07, IK-08/09, KD-09 | Kaldırılmış hak eski oturumdan sürmemeli | Devam eden yazma, cache, çok kaynak için kesin yöntem? | Yeni istekte güncel kontrol ve commit ile tutarlı iptal | Sunucu session deposu veya her istekte sürüm doğrulama; tek başına periyodik stamp yeterli sayılmaz | Eski claim, yarış ve yanlış başarı bildirimi riski | Gerekli; Açık / Onay bekliyor |
+| İç not — AK-11, IK-03/06, PA-06 | Müşteriye kapalı; personele de ayrı izin/kapsam | Hangi iç hesaplar okuyup yazacak; yazar hakkı? | Ayrı onaylı okuma/yazma ataması | İhtiyaca göre dar iç gruplar | Genel kayıt izninden gizli veri sızmamalı | Gerekli; Açık / Onay bekliyor |
+| Denetim — AK-08, IK-10, Q-17, DA-15 | Sır ve iç not metni loglanmaz; erişim ayrıdır | Kim inceler, süre/alan/bütünlük ve arıza kuralı? | Dar inceleme izni; minimum olay; denetlenemeyen genişletme tamamlanmasın | Onaylı bağımsız inceleme rolü | Logdan veri çalma ve denetim kaybı riski | Gerekli; Açık / Onay bekliyor |
+
+Diğer bağımlılıklar kapanmaz: AK-03/04 güvenli devir kataloğu ve iş alanları;
+AK-10 gelecekte firma üst yöneticisi; AK-12/IK-12 hata ve yetkisiz alan davranışı;
+IK-06 izin/rol matrisi ve DD-06 doğrulama izni; IK-11 bildiren/oluşturan ayrımı;
+PA-02/04/05/06/07 ilişki, tarihsel hak, kurulum, alan ve saha teyidi;
+KD-02/03/08 tarihsel sahiplik ve ortak/özel görünüm. Bu PR bu konulara yeni politika
+veya hesap ataması eklemez. Ayrıntılı teknik seçenekler
+[kimlik mimarisinde](AUTHENTICATION_ARCHITECTURE.md), bağımlılıklar
+[uygulama planında](AUTH_IMPLEMENTATION_PLAN.md) bulunur.
+
+## Öncelikli sekiz karar sorusu
+
+1. Identity + PostgreSQL + aynı HTTPS origin üzerinden cookie adayını kabul ediyor musunuz; hedef hosting tek origin sağlayabilir mi?
+2. Hesapları, ilk yöneticiyi ve terminal müdürünü kim oluşturup onaylayacak?
+3. MEGA personeline terminal kapsamını kim verecek; iş ataması ayrıca erişim sağlamalı mı?
+4. Aynı kişinin müşteri/personel hesapları nasıl ayrılmalı; çoklu iç rol çatışmaları nasıl yönetilmeli?
+5. Parola kurtarma kanalı, oturum süreleri, cihaz sayısı ve tüm cihazlardan çıkış politikası ne olmalı?
+6. MFA hangi hesap/işlemler için zorunlu olmalı ve kayıp cihazı kim doğrulayarak kurtarmalı?
+7. İzin kaldırma ile yarışan yazma nasıl sonuçlanmalı; iç not ve denetim erişimini kim onaylamalı?
+8. Sağlayıcıların gerçekten portal erişimi gerekiyor mu; gerekiyorsa hangi açık iş amacı ve veri sınırıyla?
