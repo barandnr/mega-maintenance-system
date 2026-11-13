@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>MegaMaintenance.Api-local-development</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MegaMaintenance.Application/MegaMaintenance.Application.csproj" />
+    <ProjectReference Include="../MegaMaintenance.Infrastructure/MegaMaintenance.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>
