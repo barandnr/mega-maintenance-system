@@ -1,0 +1,93 @@
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-500.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/inter/latin-700.css';
+@import '@fontsource/inter/latin-ext-400.css';
+@import '@fontsource/inter/latin-ext-500.css';
+@import '@fontsource/inter/latin-ext-600.css';
+@import '@fontsource/inter/latin-ext-700.css';
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  font-family: 'Inter', sans-serif;
+  color-scheme: light;
+  --background: #f5f7f8;
+  --foreground: #182b32;
+  --card: #fff;
+  --muted: #edf1f3;
+  --muted-foreground: #596b74;
+  --border: #dfe6e9;
+  --primary: #11765a;
+  --primary-foreground: #fff;
+  --accent: #e8f5ef;
+  --ring: #158162;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #10191e;
+  --foreground: #ecf2f4;
+  --card: #18242a;
+  --muted: #223139;
+  --muted-foreground: #abbcc3;
+  --border: #304149;
+  --primary: #63d4ab;
+  --primary-foreground: #0c3025;
+  --accent: #193a30;
+  --ring: #63d4ab;
+}
+
+@theme inline {
+  --font-sans: 'Inter', sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--background);
+    color: var(--foreground);
+  }
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled),
+  a {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
+  }
+  ::selection {
+    background: #b3e8d1;
+    color: #123a2b;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

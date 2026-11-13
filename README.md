@@ -18,3 +18,20 @@ dotnet run --project src/MegaMaintenance.Api --no-launch-profile --urls http://l
 - [Windows geliştirme rehberi](docs/DEVELOPMENT.md)
 - [Mimari ve teknik kararlar](docs/ARCHITECTURE.md)
 - [Geliştirme kuralları](AGENTS.md)
+
+## Web arayüzü
+
+React ve TypeScript arayüzü `frontend/` altındadır. Genel Bakış ekranı uygulama
+sunucusunun bağlantı durumunu gösterir. Gelecek iş modülleri menüde pasif olarak
+işaretlenir. Masaüstü ve mobil görünüm ile açık/koyu tema desteklenir.
+
+Backend açıkken ikinci bir PowerShell terminalinde çalıştırın.
+
+```powershell
+Set-Location C:\MegaKB\mega-maintenance-system\frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Tarayıcıda `http://localhost:5173` adresini açın.
+[Frontend kurulumu, testler ve coverage](docs/DEVELOPMENT.md#frontend-geliştirme).

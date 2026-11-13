@@ -9,3 +9,8 @@ artifacts/
 .env.*
 src/**/appsettings.Local.json
 src/**/appsettings.*.Local.json
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
