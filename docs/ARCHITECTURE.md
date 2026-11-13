@@ -164,8 +164,9 @@ ve CI restore işlemi `--locked-mode` kullanır.
 | actions/upload-artifact | v7.0.2 |
 | Yerel workflow doğrulaması | actionlint 1.7.12 |
 
-.NET ve Microsoft paketleri MIT, Npgsql PostgreSQL License, xUnit ve Coverlet
-Apache-2.0 lisanslarıyla sunulur. Bu bileşenler ücretsizdir. Gelecek şema aşaması
+.NET, Microsoft paketleri ve Coverlet MIT, Npgsql PostgreSQL License, xUnit ve
+VSTest adaptörü Apache-2.0 lisanslarıyla sunulur. Lisans ifadeleri indirilen
+paketlerin NuSpec manifestlerinden doğrulanmıştır. Bu bileşenler ücretsizdir. Gelecek şema aşaması
 için EF Core 10.0.15 ve Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3 kararlı
 paketleri kontrol edilmiştir. Sağlayıcının ilan ettiği EF Core aralığı
 `>= 10.0.4 && < 11.0.0`, Npgsql alt sınırı `10.0.3`'tür. Paketlerin projeye
