@@ -3,14 +3,20 @@ import { expect, test } from '@playwright/test'
 test('opens the application and reaches the real ASP.NET backend through the Vite proxy', async ({
   page,
 }) => {
-  const response = page.waitForResponse(
-    (result) => new URL(result.url()).pathname === '/api/health' && result.status() === 200,
-  )
   await page.goto('/')
-  expect(await (await response).json()).toEqual({ status: 'healthy' })
   await expect(page.getByRole('heading', { name: 'Genel Bakış', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'MEGA Maintenance System ana sayfa' })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Bağlantı başarılı')
+  // Read a completed browser fetch rather than a startup response that effect cleanup can abort.
+  const health = await page.evaluate(async () => {
+    const response = await fetch('/api/health', {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    })
+    return { status: response.status, body: await response.json() }
+  })
+  expect(health.status).toBe(200)
+  expect(health.body).toEqual({ status: 'healthy' })
   await expect(page.getByRole('button', { name: 'Yeniden kontrol et' })).toBeEnabled()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
