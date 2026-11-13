@@ -52,11 +52,11 @@ export function HealthConnectionCard({
   return (
     <section
       aria-labelledby="connection-title"
-      className="surface overflow-hidden border-t-[3px] border-t-brand"
+      className="surface min-w-0 overflow-hidden border-t-[3px] border-t-brand"
     >
       <div className="flex items-center justify-between gap-3 border-b px-6 py-5 sm:px-7">
-        <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-muted text-heading">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-heading">
             <PlugZap size={20} aria-hidden="true" />
           </span>
           <div>
@@ -90,7 +90,7 @@ export function HealthConnectionCard({
               aria-hidden="true"
             />
           </span>
-          <div className="pt-0.5">
+          <div className="min-w-0 break-words pt-0.5">
             <h3 className="text-[22px] leading-7">{current.title}</h3>
             <p className="mt-2 max-w-[430px] text-[13px] leading-6 text-muted-foreground">
               {current.description}
