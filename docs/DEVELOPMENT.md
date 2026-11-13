@@ -108,6 +108,13 @@ hazırdır. VS Code User Secrets aracı veya güvenli yerel yönetim yöntemiyle
 User Secrets dosyası kullanıcı profilinde düz metin saklanır. Yerel hesap
 erişimi korunmalıdır. Ortam değişkenleri bu ayarı geçersiz kılar.
 
+User Secrets ayarını yükleyen Development profiliyle başlatmak için aşağıdaki
+komutu kullanın. `http` profili `Development` ortamını ve 5202 portunu seçer.
+
+```powershell
+dotnet run --project src/MegaMaintenance.Api --launch-profile http
+```
+
 API çalışırken ikinci terminalde readiness kontrolünü çağırın.
 
 ```powershell
