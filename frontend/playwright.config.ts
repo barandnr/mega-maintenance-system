@@ -29,6 +29,7 @@ export default defineConfig({
       url: `${backendUrl}/api/health`,
       timeout: 120_000,
       reuseExistingServer: false,
+      env: { ASPNETCORE_ENVIRONMENT: 'Development' },
     },
     {
       name: 'frontend',

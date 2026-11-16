@@ -41,6 +41,20 @@ jobs:
       - uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: global.json
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: frontend/.node-version
+      - name: Prepare trusted HTTPS and Chromium authentication tests
+        run: |
+          cd frontend
+          npm ci
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y libnss3-tools
+          mkdir -p "$HOME/.pki/nssdb"
+          certutil -N --empty-password -d "sql:$HOME/.pki/nssdb"
+          export SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs"
+          DOTNET_DEV_CERTS_NSSDB_PATHS="$HOME/.pki/nssdb" dotnet dev-certs https --trust
+          echo "SSL_CERT_DIR=$SSL_CERT_DIR" >> "$GITHUB_ENV"
       - name: Restore, build, format, test and enforce coverage
         shell: pwsh
         env:
@@ -53,6 +67,9 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: backend-test-results
-          path: artifacts/test-runs/
+          path: |
+            artifacts/test-runs/
+            artifacts/auth-browser-results/
+            artifacts/auth-browser-report/
           retention-days: 1
           if-no-files-found: error

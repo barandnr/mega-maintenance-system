@@ -1,93 +1,57 @@
-# Kimlik doğrulama mimarisi — inceleme taslağı
+# Kimlik doğrulama mimarisi
 
-> 16 Kasım 2026 — PR #13 A1 güncellemesi: Kullanıcı Identity + EF Core + PostgreSQL hesap saklama ve sınırlı şemayı açıkça onayladı. Uygulanan kapsam ve güvenlik sınırları [IDENTITY_A1.md](IDENTITY_A1.md) içinde kayıtlıdır. A2/oturum, yönetim ve yetki kararları açık kalır.
+16 Kasım 2026: PR #14 görevi A2 mimarisini, UserSessions şemasını ve başlangıç güvenlik politikalarını açıkça onayladı. [A1](IDENTITY_A1.md) korunur. Gerçek aktivasyon, ilk yönetici, MFA/kurtarma, React login, terminal yetkilendirmesi ve production dağıtımı bu onayın dışındadır.
 
-Durum: **Açık / Onay bekliyor**. Tarih: 13 Kasım 2026. PR #12 yalnız karar
-hazırlığıdır; merge edilmesi uygulama, şema veya güvenlik politikası onayı değildir.
-A1 saklama kapsamı artık onaylı ve uygulanmıştır; bu belgedeki kalan oturum/erişim
-yaklaşımları öneridir ve uygulanmış değildir.
+## Uygulanan zincir
 
-## Dayanak ve mevcut durum
+ASP.NET Core/Identity/EF Core 10.0.15 + Npgsql 10.0.3 + PostgreSQL 18; React ve API için aynı HTTPS origin. Runtime internet, Entra, Google, OAuth, ücretli bulut veya harici session store gerektirmez. JWT/storage token kullanılmaz.
 
-[Mimari](ARCHITECTURE.md) ASP.NET Core 10, React SPA ve PostgreSQL 18 temelini
-belgeler. PR #12 hazırlanırken yalnız sağlık API'leri vardı. PR #13 A1 ile Identity store
-ve migration eklendi; login ve yetkilendirme hâlâ bulunmaz. Vite göreli `/api` isteklerini backend'e proxy'ler.
-[Gereksinimler](REQUIREMENTS.md) N-002/Q-14 ve [müşteri modeli](AUTHORIZATION_MODEL.md)
-AK-09 kimlik doğrulama yöntemini açık bırakır. İç hesap ayrımı
-[iç model](INTERNAL_AUTHORIZATION_MODEL.md) IK-09 kapsamındadır.
-Inter ve mevcut [kurumsal tasarım](BRANDING.md) korunur.
+Application IAuthenticationSessions ve güvenli sonuçları; Infrastructure UserManager hash/lockout ve transaction'ları; API cookie/CSRF/rate limiting/HTTPS ve authorization middleware'ini içerir. Framework türleri Domain/Application'a taşınmadı. Yeni hesaplar pasif, Guid kimlik ve hesap türü değişmezliği korunur; rol atamaları kapalıdır.
 
-## Seçenek karşılaştırması
+Login kullanıcı adını Identity normalizer ile bulur. Aktiflik/lockout/MFA denetiminden sonra Identity parola hash'ini doğrular. Oturum oluşturmadan hemen önce hesap tekrar okunur. TwoFactorEnabled hesap A3 olmadığı için genel 401 alır; tam cookie/session oluşmaz.
 
-| Aday | Kazanç | Risk / yük | Ücretsiz kullanım ve öneri |
-| --- | --- | --- | --- |
-| ASP.NET Core Identity + PostgreSQL + cookie | Hesap, parola hash'i, kurtarma ve MFA için framework altyapısı; mevcut backend ile uyum | Hesap yaşam döngüsü, e-posta teslimi ve oturum iptali yine tasarlanmalı; Identity rolü terminal yetkisi değildir | Açık kaynak bileşen adayı; işletim maliyeti ayrı. Bu SPA için önerilen aday |
-| Identity olmadan cookie + özel hesap deposu | Dar bir yüzey kurulabilir | Hash, kurtarma, lockout ve güvenlik güncellemelerinin bakım yükü artar | Lisans ücreti zorunlu değil; özel güvenlik kodu nedeniyle önerilmiyor |
-| OIDC sağlayıcısı + sunucuda oturum/BFF | Kurumsal SSO ve merkezi MFA ile uyum | Gerçek kurumsal dizin, erişilebilirlik ve işletim sorumlusu bilinmiyor | Ancak mevcut ücretsiz altyapı doğrulanırsa alternatif; ücretli servis seçilmedi |
-| OAuth/OIDC erişim token'ı / JWT | Ayrı mobil veya üçüncü taraf istemci gereksiniminde değerlendirilebilir | İhraççı, audience, süre, refresh rotation ve iptal tasarımı gerekir | Bugünkü tarayıcı SPA'sı için gereklilik kanıtı yok; localStorage token varsayılanı önerilmiyor |
+Cookie: __Host-MegaSession; HttpOnly, Secure, SameSite=Lax, Path=/, Domain yok. Kalıcı giriş/sliding ticket yok. Her login yeni Guid oturum ve bilet üretir. Cookie yalnız kullanıcı ve oturum kimliğini taşır. Her istekte tek doğrulama zinciri PostgreSQL kaydını, kullanıcı eşleşmesini, iptal/idle/mutlak süreyi, güncel aktiflik/stamp/MFA'yı denetler. Periyodik stamp veya session cache kullanılmaz. DB arızası genel 500 ile erişimi kapatır. Health DB oturum kontrolü yapmaz.
 
-Identity bir OAuth/OIDC sunucusu değildir. Identity API'nin yerleşik bearer token
-seçeneği de JWT diye varsayılmamalıdır. Örneklerdeki bütün uçları, özellikle açık
-kayıt uçlarını, topluca etkinleştirmek bu projenin hesap yönetimi kararı yerine geçmez.
+## HTTP sözleşmesi
 
-## Önerilen akış ve barındırma koşulları
+| Yol | Davranış |
+| --- | --- |
+| GET /api/auth/antiforgery | Framework cookie'si ve requestToken; anonim |
+| POST /api/auth/login | Yalnız userName/password JSON; 200 id/userName özeti veya genel 401 |
+| GET /api/auth/session | Geçerli oturumun id/userName özeti; idle uzatmaz |
+| POST /api/auth/logout | CSRF ile mevcut oturumu iptal; idempotent 204 |
+| POST /api/auth/logout-all | Geçerli oturum ve CSRF; tüm oturumları iptal; 204 |
 
-Production adayı: React ve `/api` tek HTTPS origin arkasında yayımlansın.
-Kimlik doğrulama cookie'si `Secure`, `HttpOnly`, host-only ve `Path=/` olsun;
-`SameSite=Lax` başlangıç adayıdır. Strict, dış bağlantılardan dönüş deneyimiyle
-ayrıca test edilir. Hiçbir cookie ayarı bu PR'da uygulanmaz.
-Cross-origin zorunluysa credential CORS yalnız açık origin listesiyle, cookie
-SameSite ve TLS koşullarıyla yeniden tasarlanır; wildcard + credentials kullanılmaz.
-Same-site ile same-origin aynı değildir; kardeş alt alanlar da tehdit yüzeyidir.
+Auth yolları HTTPS gerektirir; hata/429 dahil Cache-Control: no-store. İstek/CSRF hatası 400, limit 429, altyapı hatası ayrıntısız Problem Details 500. 401/403 yönlenmez. Login gövdesi chunked dahil 4096 byte, ad 256, parola 1024 karakter; bilinmeyen JSON alanları reddedilir.
 
-Geliştirmede React aynı göreli `/api` yolunu kullansın; Vite proxy üzerinden
-cookie ve CSRF davranışı test edilsin. Güvenli cookie kabul testi için yerel HTTPS
-önerilir. Mevcut HTTP health geliştirme ortamı güvenli login ortamı kanıtı sayılmaz;
-production cookie ayarlarını gevşeterek çözülmez. Proxy ve TLS termination güven
-sınırı, forwarded headers kaynakları Q-14 onayında belirlenmelidir.
+Request token bellekte tutulup X-CSRF-TOKEN header'ıyla gönderilir. JSON endpoint filter açıkça ValidateRequestAsync çağırır; başarısız CSRF auth yan etkisi üretmez. Login/logout antiforgery cookie'sini siler; istemci GET /antiforgery ile yeni bağlama ait çifti almalıdır. İdempotent logout da güncel anonim token gerektirir. Antiforgery cookie HttpOnly/Secure/host-only, Path=/, SameSite=Strict'tir.
 
-Oturum bileti cookie içinde korunsa bile varsayılan cookie authentication,
-her istekte iptal sorgulayan sunucu oturumu deposu değildir. Öneri: rastgele bir
-oturum tanımıyla sunucuda etkinlik/iptal ve hesap güvenlik sürümü kontrolü;
-alternatif korumalı bileti her istekte etkin hesap/oturum kaydıyla doğrulamaktır.
-Seçim ve fiziksel saklama ayrıca onaylanır. Identity security stamp periyodik
-kontrolü tek başına anında iptal garantisi vermez. Eski cookie içindeki izin
-claim'leri güncel yetki kararı yerine kullanılmaz.
+Beş yanlış parola 15 dakika kilit; LockoutEnabled=false olan A1 hesapları da kapsanır. Satır kilidi eşzamanlı sayaç kaybını engeller. Bilinmeyen/pasif/kilitli/MFA hesapta dummy Identity hash yapılır; sabit zaman garantisi değildir. Kaynak IP başına 30 login/dakika, kuyruk 0; aynı süreçte en fazla dört pahalı login. X-Forwarded-For güvenilir kabul edilmez. Süreç içi limiter çok instance için küresel limit sağlamaz.
 
-## Savunma ve yaşam döngüsü önerileri
+## Oturum tutarlılığı ve yetki sınırı
 
-| Konu | Önerilen tasarım ve doğrulama hedefi | Açık karar |
-| --- | --- | --- |
-| CSRF | Framework antiforgery token'ını React'e kontrollü yanıtta ver; bellekte tutup header ile gönder. Sunucu cookie-token çiftini doğrulasın. Login, logout ve diğer durum değiştiren uçlar dahil; GET yan etki üretmesin. SameSite ve CORS tek başına yeterli değil | AK-09, Q-14; token yenileme login/logout ve çoklu sekmede test edilir |
-| XSS / çalma | HttpOnly cookie okunmasını sınırlar; XSS yine kullanıcı adına istek yapabilir. Güvenli render, HTML enjeksiyonundan kaçınma, CSP değerlendirmesi ve bağımlılık kontrolü gerekir. Token/parola loglanmaz | N-003, AK-08 |
-| Logout / pasifleştirme | Cookie silmeye ek olarak ilgili sunucu oturumunu iptal et. Pasif hesap tüm cihazlardan yeni istekte reddedilsin; yetki kaldırma güncel izin değerlendirmesine yansısın | AK-05/06, IK-08/09; devam eden yazma yarışının kesinleşme kuralı onay bekler |
-| Süre ve cihazlar | Boşta kalma ve mutlak süre birlikte; sliding süre mutlak sınırı aşmasın. Cihaz bazlı çıkış ve tüm oturumları kapatma adayı; IP adresi kimlik kanıtı değildir | AK-09/IK-09; süre, kalıcı giriş ve cihaz sınırı belirlenmedi |
-| Parola ve kurtarma | Identity hash altyapısı; düz parola veya geri çözülebilir saklama yok. Genel yanıtlarla hesap keşfini azalt; kısa ömürlü, amaca bağlı, yeniden kullanılamayan sıfırlama akışı ve güvenli teslim kanalı. Sıfırlama sonrası otomatik login yerine yeniden giriş, eski oturum iptali önerisi | AK-09; parola parametreleri, token süresi, e-posta doğrulaması ve teslim kanalı onay bekler. SMTP/ücretli servis varsayılmaz |
-| Brute-force | Hesap ve ağ/kaynak bazlı rate limiting + kontrollü lockout; hesap kilitlemeyle hizmet engelleme riskini ve dağıtık saldırıyı birlikte test et | Eşikler, geri açma ve destek akışı AK-09; sabit rakam seçilmedi |
-| MFA | İlk aday yönetim işlemleri ve MEGA iç hesapları için TOTP veya uygun passkey; kurtarma kodları ve MFA sıfırlama da güçlü doğrulama gerektirir | Zorunlu gruplar, yöntem ve kurtarma onay bekler; SMS/ücretli kanal seçilmedi |
-| İlk yönetici | Operatörün kontrollü, tek seferlik bootstrap işlemi; ortak varsayılan parola ve açık HTTP bootstrap ucu yok. Yeniden çalıştırma ikinci yönetici üretmesin, işlem denetlensin, geçici sır depoya/loga girmesin | Yetkili operatör IK-07; ilk hesap müşteri verisine sınırsız erişim anlamına gelmez |
+Idle 30 dakika, mutlak süre sekiz saat, çoklu cihaz serbest, login başına ayrı session. Her oturum işlemi transaction içinde önce AspNetUsers satırını FOR UPDATE ile kilitler. Logout-all commit'inden önce sıralanan login iptal edilir; kilidi commit'ten sonra alan login yeni oturum açabilir. Yenileme koşullu concurrency stamp güncellemesidir; iptali geri alamaz. Pasifleştirme/stamp yenileme/tüm session iptali aynı transaction'dır; hata tamamını geri alır.
 
-PostgreSQL'de Identity EF store adaydır; Npgsql EF provider ayrıca gerekecektir.
-A1 paket/sürüm/şeması IDENTITY_A1.md içinde kayıtlıdır; kalan akışlar seçilmedi. Kimlik adaptörü Infrastructure'da,
-HTTP/cookie/antiforgery API'de, iş kapsamı kararları Application'da önerilir;
-Domain Identity/EF bağımlılığı almaz. Data Protection anahtarlarının korumalı kalıcı
-saklanması, çok instance paylaşımı, yedekleme ve rotasyonu production ön koşuludur;
-anahtar kaybı cookie/kurtarma akışlarını etkileyebilir. DB erişimi en az ayrıcalıkla
-ve TLS koşullarıyla değerlendirilir. İşletim ve yedekleme bedelsiz kabul edilmez.
+ValidateAsync(..., userActivity:true) gerçek kullanıcı etkinliği için idle süresini mutlak sınıra kadar ilerletir. Mevcut auth/health/polling uçları bu bayrağı kullanmaz. Henüz iş endpoint'i yoktur; HTTP heartbeat ucu eklenmedi. İleride onaylı iş kullanım senaryosu bu sözleşmeyi çağırmalıdır.
 
-## Teknik kaynaklar
+Default ve fallback policy iş erişimini reddeder; A2 session/logout-all açık SessionOnly policy kullanır. Health, antiforgery, login ve idempotent logout anonim istisnalardır. Authenticated hesap tanımsız iş yolunda da 403 alır. Hesap sınıfı, terminal veya sağlayıcı bağı yetki üretmez. B1/B2 uygulanmadı. A2 sıralaması gelecekteki iş yazmasının commit anı yetki garantisi değildir.
 
-13 Kasım 2026'da incelenen birincil kaynaklar; proje önerileri bu kaynaklardan
-yapılan tasarım çıkarımlarıdır, ürün onayı değildir:
+## Anahtarlar ve üretim ön koşulları
 
-- [Microsoft Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-10.0): hesap altyapısı.
-- [Microsoft SPA kimlik doğrulama](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity-api-authorization?view=aspnetcore-10.0): tarayıcıda cookie seçeneği, bearer token sınırı.
-- [Microsoft cookie authentication](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0): cookie bileti ve principal doğrulaması.
-- [Microsoft antiforgery](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0): CSRF koruma altyapısı.
-- [Npgsql EF provider](https://www.npgsql.org/efcore/): PostgreSQL EF adaptörü.
-- [OWASP oturum rehberi](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html): cookie, süre ve iptal riskleri.
+Development framework'ün kalıcı kullanıcı deposunu kullanır. Testing yalnız otomatik in-memory host için ephemeral provider kullanır. Gerçek Kestrel/Chromium testi Development ve güvenilir localhost sertifikası kullanır; TLS bypass yoktur.
 
-Kaynaklar teknik yetenekleri açıklar; kesin paket lisansları ve uyumlu sürümler
-uygulama PR'ı öncesinde tekrar doğrulanmalıdır. Ücretli servis seçilmemiştir.
-Devam: [erişim taslağı](SECURITY_ACCESS_DESIGN.md),
-[karar sicili](SECURITY_DECISION_REGISTER.md), [uygulama planı](AUTH_IMPLEMENTATION_PLAN.md).
+Diğer ortamlarda Authentication:KeyRingPath tam/mevcut dizini, KeyEncryptionCertificatePath tam PFX yolunu ve KeyRingAccessRestricted=true operatör teyidini gerektirir. PFX geçerli private key taşımalı; gerekiyorsa KeyEncryptionCertificatePassword dış yapılandırmadan sağlanmalıdır. Sırlar Git'e yazılmaz. Framework ProtectKeysWithCertificate anahtarları dosyada şifreler. Ortam adı application discriminator'a dahildir. Startup Protect çağrısı eksik/bozuk/erişilemeyen anahtar koşulunda uygulamayı durdurur.
+
+AccessRestricted bir operatör teyididir, ACL ölçümü değildir. Gerçek servis kimliğiyle dizin/private-key erişimi ve en az ayrıcalık doğrulanmadan verilmemelidir. Production OS, dizin, TLS/proxy veya dağıtım prosedürü seçilmedi. Ortamlar ayrı fiziksel ring kullanmalıdır. Aynı ortamın çok instance'ı ring, discriminator ve çözme sertifikasını paylaşmalıdır. Ring ve private-key yedekleri erişimi kısıtlı tutulmalı, geri yükleme test edilmelidir. Kayıp cookie'leri çözülemez yapar; çalınma bilet taklidine yol açabilir. Sertifika rotasyonu/eski ring kurtarma operasyon planı hâlâ gereklidir; yalnız yeni sertifika koymak eski ring'i çözmez. Otomatik anahtar/session geçmişi temizleme yoktur.
+
+Gerçek testler ve kalan riskler [AUTH_SESSION_A2.md](AUTH_SESSION_A2.md) içindedir. İlk admin/aktivasyon, MFA/kurtarma, terminal yetkileri ve React giriş akışı sonraki açık kapsamdır.
+
+## Resmi teknik kaynaklar
+
+16 Kasım 2026'da .NET 10 davranışları kontrol edildi:
+
+- [Cookie ve ValidatePrincipal](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0)
+- [Antiforgery](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0)
+- [Rate limiting](https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-10.0)
+- [Data Protection](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview?view=aspnetcore-10.0)
+- [10.0.15 sertifika koruma kaynağı](https://github.com/dotnet/aspnetcore/blob/v10.0.15/src/DataProtection/DataProtection/src/DataProtectionBuilderExtensions.cs)

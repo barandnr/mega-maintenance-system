@@ -1,8 +1,8 @@
 # Güvenlik tehdit modeli
 
-Durum: **Açık / Onay bekliyor**, 13 Kasım 2026. Aşağıdaki savunmalar öneridir;
-test stratejileri gelecekte uygulanacaktır. Mevcut uygulamada auth güvenliği
-doğrulanmış değildir. Örnek A/B terminalleri ve kişiler yalnız sentetiktir.
+16 Kasım 2026: A2 onaylandı; uygulanmış savunma/test kanıtları son bölümde
+kaydedildi. İlk tablo 13 Kasım tehdit taslağıdır; A2 dışındaki iş yetkilendirme,
+kurtarma ve yönetim testleri gelecekteki kapsamlardır. Örnek A/B verileri sentetiktir.
 
 Güven sınırları: tarayıcı → HTTPS/proxy → API kimlik doğrulama → Application
 yetki kararı → Infrastructure/PostgreSQL → müşteri/iç yanıt ve denetim deposu.
@@ -39,3 +39,21 @@ DB/anahtar yedeği, proxy yapılandırması ve kurtarma operatörü hâlâ risk 
 Detaylar [mimari](AUTHENTICATION_ARCHITECTURE.md) ve
 [uygulama planı](AUTH_IMPLEMENTATION_PLAN.md) içinde; bu belge penetrasyon testi
 veya üretim güvenlik kabul raporu değildir.
+
+## A2 — uygulanmış savunmalar ve doğrulanmış testler
+
+16 Kasım 2026 PR #14 göreviyle A2 açıkça onaylandı; bu bölüm yukarıdaki auth önerilerinin güncel durumudur. Çapraz terminal/iş verisi, devir, iç not, ilk admin ve reset/MFA kurtarma satırları hâlâ gelecekteki aşamalardır.
+
+| Tehdit | Uygulanan A2 savunması | Gerçek otomatik kanıt |
+| --- | --- | --- |
+| CSRF/login CSRF | Framework cookie-token doğrulaması; login/logout sonrası bağlam yenileme | AuthenticationApiTests ve masaüstü/mobil Chromium |
+| Çalıntı/fixation/eski cookie | Güvenli host-only cookie; yeni bilet; her istekte DB/stamp/aktiflik/MFA/süre kontrolü | AuthenticationApiTests, AuthenticationSessionTests, gerçek HTTPS browser replay |
+| İptal/yenileme yarışı | Hesap satırı kilidi + transaction + koşullu concurrency güncellemesi | SessionRaceTests iki sıralı logout/yenileme ve logout-all/login |
+| Pasif hesap/yarım iptal | Pasifleştirme/stamp/tüm session iptali atomik | Login/pasifleştirme yarışı, rollback ve sentetik yeniden aktivasyon testi |
+| MFA bypass | TwoFactorEnabled login reddi; açık session'da güncel MFA denetimi | Login/MFA ve bekleyen validator/MFA yarış testleri |
+| Brute-force | 5/15 dk Identity lockout, legacy flag, 30/IP/dk ve en fazla 4 pahalı login | Eşzamanlı sayaç ve ikinci lockout; IP/forwarded header/concurrency/boyut testleri |
+| DB arızasında açık erişim | Genel 500/fail-closed; session cache yok | AuthenticationApiTests ve AuthenticationBoundaryTests |
+| Anahtar kaybı/ortam karışması | Kalıcı şifreli ring yapılandırması, başlangıç kapısı, ortam discriminator | DataProtectionTests restart/ortam ve eksik ayar/sertifika retleri |
+| Log/yanıt sızıntısı | Minimum DTO, no-store, auth/EF/provider hata loglarının kapatılması | AuthenticationBoundaryTests sentetik parola/stamp/session/DB detay taraması |
+
+Kanıtların komut/sayı/coverage özeti ve kalan riskler [A2 kaydında](AUTH_SESSION_A2.md). Gerçek şirket ortamı, XSS/CSP denetimi, production ACL/yedek/rotasyon ve çok instance limiter doğrulanmadı. Session doğrulaması gelecekteki iş izinlerini kendiliğinden sağlamaz.

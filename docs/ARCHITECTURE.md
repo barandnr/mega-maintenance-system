@@ -1,6 +1,6 @@
 # Backend mimarisi
 
-> 16 Kasım 2026 — PR #13 A1 güncellemesi: Kullanıcı Identity + EF Core + PostgreSQL hesap saklama ve sınırlı şemayı açıkça onayladı. Uygulanan kapsam ve güvenlik sınırları [IDENTITY_A1.md](IDENTITY_A1.md) içinde kayıtlıdır. A2/oturum, yönetim ve yetki kararları açık kalır.
+> 16 Kasım 2026 — A1 ve PR #14 görevindeki A2 onaylıdır. [A1](IDENTITY_A1.md) hesap saklama, [A2](AUTH_SESSION_A2.md) güvenli giriş/oturum uygulamasını ve testlerini kaydeder. Aktivasyon, yönetim, MFA/kurtarma ve terminal yetkileri açık kalır.
 
 ## Kapsam ve karar dayanağı
 
@@ -42,8 +42,8 @@ referanslar bu kontrole dahildir.
 
 DDD, iş terimlerini ve davranışları onaylı kararlarla aynı anlamda tutmak için
 kullanılacaktır. Aggregate, Entity, Value Object ve Domain Event seçimleri gerçek
-iş davranışları belirlendikçe yapılacaktır. Bu PR'ın üretim kodu teknik sağlık
-kontrollerinden oluşur.
+iş davranışları belirlendikçe yapılacaktır. Sağlık temelinin üzerine A1 hesap
+deposu ve A2 giriş/oturum zinciri eklendi; iş modüllerinin prosedürleri uygulanmadı.
 
 PR #7'nin terminal işletmesi, sağlayıcı ve uygulama müşterisi ayrımı gelecekteki
 model tasarımına taşınmalıdır. Sağlayıcı-terminal ilişkisi üzerinden kullanıcı,
@@ -80,11 +80,12 @@ genel bir Problem Details yanıtıyla sunulur.
 
 ## Güvenlik durumu ve açık saha kararları
 
-Kimlik doğrulama, oturum yönetimi, rol/izin denetimi, müşteri/terminal veri
-izolasyonunun uygulaması ve denetim kayıtları sonraki onaylı aşamalara aittir.
-API'nin mevcut HTTP yüzeyi iki sağlık yolundan oluşur. Gelecekte iş verisi sunan
-uçlar eklenmeden önce ilgili erişim kuralları uygulanmalı ve olumsuz erişim
-testleri tamamlanmalıdır.
+Kimlik doğrulama ve oturum yönetimi A2 ile uygulandı; HTTP yüzeyi iki sağlık ve
+beş auth yoludur. API'de cookie/CSRF/rate limiting, Infrastructure'da PostgreSQL
+oturum/lockout/atomik iptal, Application'da framework bağımsız sözleşmeler vardır.
+Default/fallback ret ve açık anonim istisnalar uygulanır. İş verisi erişimi,
+müşteri/terminal izolasyonu ve denetim sonraki onaylı aşamalardır; login bu
+hakları üretmez. Ayrıntı ve üretim koşulları [kimlik mimarisindedir](AUTHENTICATION_ARCHITECTURE.md).
 
 Müşteri ve iç personel izin katalogları ile MEGA'nın gerçek saha prosedürleri
 onay bekleyen ayrıntılar içerir. Servis durumları, kayıt sahipliği, tarihsel
@@ -95,12 +96,13 @@ netleştirilmelidir. Mevcut gereksinim ve yetki belgelerinin durumları korunur.
 
 - Unit testler mimari sınırları, yapılandırma doğrulamasını ve iptal davranışını sınar.
 - WebApplicationFactory testleri API başlangıcını, HTTP durumlarını, kesin JSON
-  alanlarını, önbellek başlıklarını ve Development/Production hata yanıtlarını sınar.
+  alanlarını, önbellek başlıklarını ve Development/Testing hata yanıtlarını sınar.
+  Production anahtar eksikliği/sertifika reddi ve restart ayrı testlerle doğrulanır.
 - Gerçek PostgreSQL testi ayrı `MEGA_TEST_POSTGRES_CONNECTION` ayarı kullanır.
   Test veritabanı adı `_tests` ile biter. PostgreSQL ana sürümü 18 olarak doğrulanır.
   Testte `SELECT 1` ve gerçek API readiness çağrısı çalışır.
-- Yerelde bağlantı ayarı eksikse yalnız PostgreSQL testi gerekçesiyle atlanır.
-  CI ortamında aynı eksiklik testi başarısız yapar.
+- Identity/A2 testleri açık PostgreSQL 18 bağlantısı gerektirir; eksiklikte
+  başarısız olur. A2 HTTPS testi Node/Chromium ve güvenilir dev sertifikası ister.
 - VSTest, xUnit VSTest adaptörü ve Coverlet collector birlikte kullanılır.
   Test çalıştırıcısı `global.json` içinde açıkça seçilmiştir.
 
@@ -172,7 +174,7 @@ paketlerin NuSpec manifestlerinden doğrulanmıştır. Bu bileşenler ücretsizd
 için EF Core 10.0.15 ve Npgsql.EntityFrameworkCore.PostgreSQL 10.0.3 kararlı
 paketleri kontrol edilmiştir. Sağlayıcının ilan ettiği EF Core aralığı
 `>= 10.0.4 && < 11.0.0`, Npgsql alt sınırı `10.0.3`'tür. Paketlerin projeye
-eklenmesi şema aşamasına bağlıdır. O aşamada güncel sürümler yeniden doğrulanacaktır.
+A1 ile eklendi; A2 yeni paket eklemeden aynı sabit sürümleri kullanır.
 
 Sürüm ve uyumluluk kaynakları
 
@@ -268,8 +270,8 @@ süresi bir gündür. Backend'in kendi workflow'u ve test düzeni devam eder.
 
 İş modüllerinin yetki ve veri kapsamı mevcut AK/IK/KD/PA/SV kararlarına bağlıdır.
 Terminal işletmesi ile sağlayıcı ayrımı bu teknik temel aşamasında yeni rol veya
-erişim hakkına dönüştürülmez. Üretim barındırma, kimlik doğrulama ve müşteri
-portalının güvenlik uygulaması sonraki onaylı görevlerde ele alınacaktır.
+erişim hakkına dönüştürülmez. A2 backend auth zincirini uygular; üretim barındırma,
+React giriş arayüzü ve müşteri portalı sonraki onaylı görevlerde ele alınacaktır.
 
 Frontend kaynakları
 

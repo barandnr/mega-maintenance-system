@@ -9,9 +9,26 @@ namespace MegaMaintenance.Infrastructure.Identity;
 public sealed class IdentityStorageContext(DbContextOptions<IdentityStorageContext> options)
     : IdentityDbContext<StoredUser, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<UserSession>(session =>
+        {
+            session.ToTable("UserSessions", table =>
+            {
+                table.HasCheckConstraint("CK_Sessions_Times", "\"CreatedAtUtc\" <= \"LastActivityAtUtc\" AND \"LastActivityAtUtc\" < \"IdleExpiresAtUtc\" AND \"IdleExpiresAtUtc\" <= \"AbsoluteExpiresAtUtc\" AND \"AbsoluteExpiresAtUtc\" <= \"CreatedAtUtc\" + interval '8 hours'");
+                table.HasCheckConstraint("CK_Sessions_Revocation", "(\"RevokedAtUtc\" IS NULL AND \"RevocationReason\" IS NULL) OR (\"RevokedAtUtc\" IS NOT NULL AND \"RevocationReason\" IS NOT NULL AND \"RevokedAtUtc\" >= \"CreatedAtUtc\" AND \"RevocationReason\" IN ('Logout', 'LogoutAll', 'Deactivated'))");
+            });
+            session.HasKey(x => x.Id);
+            session.HasOne<StoredUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            session.Property(x => x.SecurityStampAtIssue).HasMaxLength(256).IsRequired();
+            session.Property(x => x.RevocationReason).HasMaxLength(32);
+            session.Property(x => x.ConcurrencyStamp).HasMaxLength(64).IsConcurrencyToken();
+            session.HasIndex(x => new { x.UserId, x.RevokedAtUtc });
+            session.HasIndex(x => x.AbsoluteExpiresAtUtc);
+        });
         builder.Entity<StoredUser>(user =>
         {
             user.Property(x => x.UserName).IsRequired();

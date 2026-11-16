@@ -32,10 +32,11 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<IdentityStorageContext>().Database.MigrateAsync();
     }
 
-    internal ServiceProvider BuildProvider(SaveChangesInterceptor? interceptor = null)
+    internal ServiceProvider BuildProvider(IInterceptor? interceptor = null, TimeProvider? time = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        if (time is not null) services.AddSingleton(time);
         services.AddIdentityStorage(ConnectionString);
         if (interceptor is not null)
             services.AddDbContext<IdentityStorageContext>(options => options.AddInterceptors(interceptor));
@@ -45,9 +46,13 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
     public Task DisposeAsync() => Task.CompletedTask; // No destructive database cleanup.
 }
 
-public sealed class IdentityStorageTests(IdentityDatabaseFixture database) : IClassFixture<IdentityDatabaseFixture>
+[CollectionDefinition("Identity database")]
+public sealed class IdentityDatabaseGroup : ICollectionFixture<IdentityDatabaseFixture>;
+
+[Collection("Identity database")]
+public sealed class IdentityStorageTests(IdentityDatabaseFixture database)
 {
-    private static readonly string[] ApprovedTables = ["AspNetRoleClaims", "AspNetRoles", "AspNetUserClaims", "AspNetUserLogins", "AspNetUserRoles", "AspNetUserTokens", "AspNetUsers"];
+    private static readonly string[] ApprovedTables = ["AspNetRoleClaims", "AspNetRoles", "AspNetUserClaims", "AspNetUserLogins", "AspNetUserRoles", "AspNetUserTokens", "AspNetUsers", "UserSessions"];
     private const string SyntheticPassword = "Synthetic-only!49x";
     private static string NewName() => "synthetic-" + Guid.NewGuid().ToString("N");
 
@@ -227,7 +232,7 @@ public sealed class IdentityStorageTests(IdentityDatabaseFixture database) : ICl
     public void DesignFactoryBuildsTheSameModelWithoutConnecting()
     {
         using var context = new IdentityStorageDesignFactory().CreateDbContext([]);
-        Assert.Equal(7, context.Model.GetEntityTypes().Count());
+        Assert.Equal(8, context.Model.GetEntityTypes().Count());
     }
 
     private sealed class InsertBarrier : SaveChangesInterceptor

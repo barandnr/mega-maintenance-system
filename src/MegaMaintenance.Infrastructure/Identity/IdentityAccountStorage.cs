@@ -6,7 +6,7 @@ using Npgsql;
 
 namespace MegaMaintenance.Infrastructure.Identity;
 
-internal sealed class IdentityAccountStorage(UserManager<StoredUser> users, IdentityStorageContext context) : IAccountStorage
+internal sealed class IdentityAccountStorage(UserManager<StoredUser> users, IdentityStorageContext context, TimeProvider time) : IAccountStorage
 {
     public async Task<AccountCreationResult> CreateAsync(string userName, string password, AccountKind kind,
         string? email = null, CancellationToken cancellationToken = default)
@@ -43,11 +43,18 @@ internal sealed class IdentityAccountStorage(UserManager<StoredUser> users, Iden
 
     public async Task<AccountStorageError> DeactivateAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var user = await context.Users.SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        var user = await context.Users.FromSqlInterpolated(
+            $"SELECT * FROM \"AspNetUsers\" WHERE \"Id\" = {id} FOR UPDATE").SingleOrDefaultAsync(cancellationToken);
         if (user is null) return AccountStorageError.NotFound;
         user.Deactivate();
+        user.SecurityStamp = Guid.NewGuid().ToString("N");
         var result = await users.UpdateAsync(user);
-        return result.Succeeded ? AccountStorageError.None : AccountStorageError.Conflict;
+        if (!result.Succeeded) return AccountStorageError.Conflict;
+        await IdentityAuthenticationSessions.RevokeRowsAsync(context, id, null,
+            time.GetUtcNow().UtcDateTime, "Deactivated", cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return AccountStorageError.None;
     }
 
     public async Task<bool> VerifyPasswordAsync(Guid id, string password, CancellationToken cancellationToken = default)
