@@ -1,5 +1,9 @@
 # Identity A1 — onaylı saklama altyapısı
 
+> Bu belge A1'in tarihsel kapsam kaydıdır. 16 Kasım 2026 PR #14 görevi A2'yi ayrıca
+> onayladı; güncel oturum/pasifleştirme davranışı ve kanıtlar [AUTH_SESSION_A2.md](AUTH_SESSION_A2.md)
+> içindedir. Aşağıdaki A2'nin henüz bulunmadığı ifadeler A1 teslim tarihini anlatır.
+
 16 Kasım 2026 tarihli PR #13 görevi yalnız bu belgede belirtilen hesap saklama
 modelini, paketleri ve ilk migration kapsamını onaylar. A2, B1 ve yönetim süreçleri
 onaylanmış veya uygulanmış değildir. [Önceki mimari taslak](AUTHENTICATION_ARCHITECTURE.md),

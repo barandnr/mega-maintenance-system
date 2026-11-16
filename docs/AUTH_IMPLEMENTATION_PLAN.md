@@ -1,47 +1,25 @@
-# Kimlik ve erişim için uygulama planı
+# Kimlik ve erişim uygulama planı
 
-> 16 Kasım 2026 — PR #13 A1 güncellemesi: Kullanıcı Identity + EF Core + PostgreSQL hesap saklama ve sınırlı şemayı açıkça onayladı. Uygulanan kapsam ve güvenlik sınırları [IDENTITY_A1.md](IDENTITY_A1.md) içinde kayıtlıdır. A2/oturum, yönetim ve yetki kararları açık kalır.
+16 Kasım 2026: A1 ve PR #14 görevindeki A2 giriş/oturum kapsamı açıkça onaylandı. Bu kayıt sonraki aşamaları onaylamaz. [A1](IDENTITY_A1.md), [A2 kanıtı](AUTH_SESSION_A2.md), [mimari](AUTHENTICATION_ARCHITECTURE.md) ve [karar sicili](SECURITY_DECISION_REGISTER.md) birlikte okunur.
 
-Durum: **Açık / Onay bekliyor**, 13 Kasım 2026. Bu sıralama geliştirme yetkisi
-değildir. Önce [karar sicili](SECURITY_DECISION_REGISTER.md) üzerinden mimari,
-hesap modeli ve ilgili şema ayrıca onaylanmalıdır. Kullanıcı onayı olmadan yeni
-paket, migration, login API veya hesap oluşturulmaz. Belge merge'i yeterli değildir.
+| Aşama | Durum / beklenen sonuç | Doğrulama ve kabul kapısı |
+| --- | --- | --- |
+| A1 — Hesap saklama | Uygulandı: Guid Identity, pasif varsayılan, değişmez hesap türü, kapalı rol atama | PostgreSQL ve katman regresyonları |
+| A2.1 — Sunucu oturumları | Uygulandı: UserSessions migration, 30 dk/8 saat, atomik iptal/pasifleştirme | PostgreSQL 18, süre/stamp/MFA/rollback ve iki sıralı yarışlar |
+| A2.2 — HTTP sınırı | Uygulandı: beş auth ucu, HTTPS cookie, CSRF, lockout, limiter | Cookie replay/fixation, token yenileme, boyut ve concurrency testleri |
+| A2.3 — Anahtar ve tarayıcı | Uygulandı: eksik production ayarında başlangıç reddi, sertifikalı kalıcı ring | Restart/ortam ayrımı; güvenilir gerçek HTTPS üzerinde masaüstü/mobil Chromium |
+| A2.4 — Teslim | Yerel kabul kapıları geçti; Draft PR/CI ayrıca teslimde kaydedilir | Backend/Domain/Application %81, frontend typecheck/lint/build, Vitest %81, Playwright ve diff incelemesi |
+| A3 — Kurtarma/MFA | Onay/uygulama bekler; A2 MFA etkin hesaba parola ile session vermez | Ücretsiz güvenli teslim/kurtarma kanalı, zorunlu gruplar/yöntem ve bypass/replay/iptal testleri |
+| B1 — İşlem kararı | Onay bekler; default ret izin kataloğu değildir | AK-03, IK-01/05/06; işlemle bağlı kapsam, eksik politika ve çapraz birleşim reddi |
+| B2 — Kaynak erişimi | Onay bekler; terminal/müşteri verisi açılmadı | Kuruluş/terminal şeması, liste/detay/toplam/yazma izolasyonu, iç not ve sağlayıcı sınırı |
+| C1 — Hesap/izin yönetimi | Onay bekler; registration/aktivasyon/admin yok | AK-01/03/06/07, IK-04/07; kim, kimi, hangi kapsamda yönetebilir? |
+| C2 — Yetki iptali/denetim | Onay bekler; A2 iş yazması semantiğini seçmez | AK-05/08, IK-08/10; devam eden yazma, devir, saklama ve denetim arızası |
+| D1 — React login | Onay bekler; A2 yalnız API ve test tarayıcısı içerir | A2/A3/B1, erişilebilir form, bellek CSRF, hata/anonim/yükleniyor ayrımı |
+| D2 — Korunan rotalar | Onay bekler | B2/C, UI'ya ek gerçek sunucu reddi, yerel dönüş URL'si ve erişilebilirlik |
+| E — Üretim kapısı | Tamamlanmadı; şirket ortamı bilinmiyor | OS/TLS/proxy, DB ayrıcalıkları, ring ACL/yedek/rotasyon, çok instance limiter ve saha doğrulaması |
 
-## Küçük PR önerileri ve kabul kapıları
+Her yeni iş kuralı otomatik test ve gerçek terminal kanıtı gerektirir. Testler E'ye ertelenmez; skip/coverage daraltma veya hata gizleme yoktur. Sentetik veri ve ayrı test DB kullanılır. Production migration/dağıtım, main merge ve AGENTS.md değişikliği yapılmaz.
 
-| Aşama / küçük PR | Bağımlılık / onay | Kabul kriteri | Test kapsamı |
-| --- | --- | --- | --- |
-| A1 — Kimlik modeli ve saklama | AK-01/02/09, IK-07/09; mimari ve fiziksel şema onayı; uyumlu paket/lisans kontrolü | Onaylı hesap sınıfı ve Identity adaptörü; sır dışarıdan sağlanır; müşteri hesabı iç rol alamaz; bootstrap ayrı onaylı süreç | Gerçek PostgreSQL sentetik hesap yaşam döngüsü, benzersizlik/hesap sınıfı ve hash saklama; Domain bağımlılık testi |
-| A2 — Login/logout ve oturum geçerliliği | A1; HTTPS geliştirme yolu; süre, iptal, CSRF ve lockout onayı | Güvenli cookie + sunucuda iptal; login/logout CSRF korumalı; pasif/iptal/süresi dolmuş oturum reddi; açık kayıt otomatik açılmaz | Başarılı/yanlış giriş, cookie bayrakları, session fixation, logout tekrar oynatma, rate limit, çoklu sekme/cihaz; gerçek API ve tarayıcı |
-| A3 — Kurtarma ve MFA | A2; ücretsiz güvenli teslim/kurtarma kanalı ve MFA kapsamı kararı | Hesap keşfetmeyen reset; token yeniden kullanılamaz; MFA bypass veya açık MFA sıfırlama yolu yok | Süre/tekrar/yanlış hesap token testleri, eski oturum iptali; MFA başarısızlık/kurtarma; sentetik teslim adaptörü ve onaylı gerçek kanal doğrulaması |
-| B1 — Default-deny ve işlem kararı | A2; AK-03, IK-01/05/06; yalnız onaylı izin alt kümesi | Tanımsız işlem ve eksik izin/kapsam ret; izin kendi kapsamıyla bağlı; müşteri/iç sınıf sınırı | Policy birim testleri; IT-01/14/15/21; isimsiz uç/eksik kontrol regresyonu |
-| B2 — Kaynak düzeyinde erişim | B1; ilgili kuruluş/terminal ve kaynak şema onayı, PA/SV/KD kararları | Liste/detay/yazma/sayımda aynı izolasyon; sağlayıcı bağı hak vermez; DTO iç notu korur | A/B sentetik veri, ID ve üst-alt ilişki bozma, liste/toplam/varsa arama; AT-02/03/09/10/19, ST-02/08 |
-| C1 — Hesap ve izin yönetimi | B2; AK-01/03/06/07, IK-04/07; yönetici ve devir sınırları | Sadece onaylı hedef ve devredilebilir izinler; rol/terminal/iç izin yükseltme ret; pasifleştirme veri silmez | Olumlu devir, başka çalışan/terminal hedefi, kendini yükseltme, toplu istek ve çoklu kaynak kaldırma |
-| C2 — İptal tutarlılığı ve denetim | C1; AK-05/08, IK-08/10; saklama/denetim arızası ve yarış kararı | Kaldırma sonrası yeni istek ret; devam eden yazma onaylı atomiklik koşuluyla; gerçek etkili sonuç denetlenir | Eşzamanlı kaldırma/yazma, çok instance/cache arızası, log minimizasyonu, yetkisiz log okuma; AT-07/08/12, IT-12/13/18 |
-| D1 — React giriş ve oturum akışı | A2/A3, B1; onaylı API sözleşmesi | Erişilebilir giriş/çıkış; oturum yükleniyor/anonim/hata ayrımı; sır localStorage'a yazılmaz; expired oturum anlaşılır | Vitest form/oturum hataları; HTTPS Playwright giriş/çıkış, reload, CSRF ve çoklu sekme |
-| D2 — Korunan rotalar ve ret deneyimi | D1, B2/C; onaylı rol/izin alt kümesi | 401/403 ve gizlilik koruyan kayıt hataları; dönüş URL'si yerel allowlist; UI gizlemesi sunucu kontrolü yerine geçmez | Doğrudan API reddi + tarayıcı korunan rota; klavye/odak ve açık/koyu tema; yetki kaldırıldıktan sonra ekran yenileme |
-| E — Güvenlik entegrasyon kapısı | Önceki PR'lar; her ilgili kararın kabul kaydı | Gerçek PostgreSQL + HTTPS tarayıcıda uçtan uca hesap/kapsam/iptal/CSRF/iç not/rol yükseltme kanıtı; kapsam onayı olmadan üretime çıkılmaz | Tehdit modelinin uygulanmış her satırı için olumlu ve olumsuz test; reset/MFA kurtarma, oturum replay ve eşzamanlılık dahil |
+A2 işlemleri hesap satırında sıralanır: logout-all commit'inden önce sıralanan login iptal, sonra sıralanan yeni login geçerlidir. Ek şema olmadan iki sıra test edildi. Gelecek iş yazması/izin kaldırma yarışı ayrıca onaylanmalıdır.
 
-Güvenlik testleri E'ye ertelenmez; her A–D PR'ı kendi olumsuz testleriyle gelir.
-E bunları birlikte çalıştırır. Henüz iş modülü yoksa kapsam testi sentetik test
-düzeneğinde yapılır; test için yeni üretim iş modülü eklenmez. Tarihsel/ortak
-görünüm gibi çözülmemiş alanlar uygulanmaz veya başarılı kabul edilmez.
-
-## Her kodlama PR'ında doğrulama
-
-[Mevcut mimari](ARCHITECTURE.md) test ve coverage düzeni korunur: backend toplam
-ve ölçülebilir Domain/Application için minimum %81; frontend line coverage minimum
-%81. Boş katman N/A'dır, güvenlik kodu ölçüm dışı bırakılmaz. Gereksinim ID'leriyle
-test eşleştirmesi ve gerçek terminal çıktıları raporlanır. Hata, atlanan test ve
-ortam eksikliği açık yazılır; sentetik veri ve ayrı test DB kullanılır.
-
-Paket sürümleri ve ücretsiz kullanım koşulları kurulumdan önce doğrulanır.
-Şema onayı migration çalıştırma veya üretim dağıtım onayı değildir. Veri kaybı
-yaratacak geri dönüş uygulanmadan kullanıcı onayı alınır. API/Domain katman
-sınırları ve React tasarımı korunur; ilgisiz iş özellikleri eklenmez.
-
-PR #12'de yalnız belge bağlantıları, kaynak ID'leri, kapsam ve whitespace kontrolü
-yapılır. Runtime testler yerelde tekrar çalıştırılmaz; CI sonucu ayrıca raporlanır.
-Merge sonrasında temiz ağaçta main güncellenip HEAD ve origin/main SHA eşitliği
-doğrulanmalıdır. [Tehdit modeli](SECURITY_THREAT_MODEL.md) uygulama/test incelemesinin
-kontrol listesi, [erişim taslağı](SECURITY_ACCESS_DESIGN.md) sınırların açıklamasıdır.
+İlk yönetici/aktivasyon prosedürü bilinmediği için gerçek hesap açma yolu yoktur. MFA/kurtarma A3, terminal yetkileri B1/B2, frontend login D1 olarak açıktır. Session geçmişi saklama süresi seçilmedi; temizlik görevi yoktur.

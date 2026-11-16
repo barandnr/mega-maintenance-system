@@ -1,8 +1,8 @@
 # Güvenlik karar sicili
 
-> 16 Kasım 2026 — PR #13 A1 güncellemesi: Kullanıcı Identity + EF Core + PostgreSQL hesap saklama ve sınırlı şemayı açıkça onayladı. Uygulanan kapsam ve güvenlik sınırları [IDENTITY_A1.md](IDENTITY_A1.md) içinde kayıtlıdır. A2/oturum, yönetim ve yetki kararları açık kalır.
+> 16 Kasım 2026 — A1 ve PR #14 görevindeki A2 onaylandı. A2'nin güncel kararı son bölümde, uygulama/test kanıtı [AUTH_SESSION_A2.md](AUTH_SESSION_A2.md) içindedir. Aşağıdaki 13 Kasım tablosu tarihsel karar hazırlığıdır; A2 dışındaki yönetim/yetki kararları açık kalır.
 
-Durum: **Açık / Onay bekliyor**, 13 Kasım 2026. Satırlar mevcut açık kararları
+Tarihsel taslak: **Açık / Onay bekliyor**, 13 Kasım 2026. Satırlar mevcut açık kararları
 yeniden numaralandırmaz veya kapatmaz. Öneri seçeneği kabul edilmiş politika değildir.
 Bu belgenin veya PR'ın merge edilmesi aşağıdaki seçimleri onaylamaz.
 
@@ -50,3 +50,9 @@ veya hesap ataması eklemez. Ayrıntılı teknik seçenekler
 6. MFA hangi hesap/işlemler için zorunlu olmalı ve kayıp cihazı kim doğrulayarak kurtarmalı?
 7. İzin kaldırma ile yarışan yazma nasıl sonuçlanmalı; iç not ve denetim erişimini kim onaylamalı?
 8. Sağlayıcıların gerçekten portal erişimi gerekiyor mu; gerekiyorsa hangi açık iş amacı ve veri sınırıyla?
+
+## 16 Kasım 2026 — A2 onay ve uygulama kaydı
+
+PR #14 görevi Identity/PostgreSQL + aynı HTTPS origin cookie mimarisini, UserSessions şemasını, 30 dk idle/8 saat mutlak süreyi, çoklu cihazı, mevcut/tüm oturum iptalini, beş deneme/15 dk lockout ve 30 login/dakika/IP politikasını açıkça onayladı. A1 kapsamının ardından bu konular artık yalnız öneri değildir. Uygulama ve gerçek test kanıtı [AUTH_SESSION_A2.md](AUTH_SESSION_A2.md), ayrıntılı zincir [mimaride](AUTHENTICATION_ARCHITECTURE.md) bulunur.
+
+AK-09/IK-09/Q-14 yalnız A2 alt kapsamı için karara bağlandı. İlk admin/aktivasyon, MFA yöntemi ve kurtarma, terminal/işlem izinleri, üretim OS/ağ/proxy/TLS ve anahtar işletimi hâlâ açıktır. MFA etkin hesaplara parola ile tam session verilmemesi uygulandı. Logout-all/login tutarlılığı hesap satırı kilidiyle test edildi: iptal commit'inden önce sıralanan login iptal, sonraki yeni login geçerlidir. Bu kural iş yazması/izin kaldırma yarışını kapatmaz. Session geçmişi saklama/temizleme süresi seçilmedi. Diğer AK/IK/PA/SV/KD kararları değişmez.

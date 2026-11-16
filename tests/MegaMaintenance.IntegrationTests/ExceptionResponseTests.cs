@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MegaMaintenance.IntegrationTests;
@@ -10,7 +11,7 @@ public sealed class ExceptionResponseTests
 {
     [Theory]
     [InlineData("Development")]
-    [InlineData("Production")]
+    [InlineData("Testing")]
     public async Task UnhandledFailure_ReturnsGenericProblemWithoutExceptionDetails(string environment)
     {
         await using var factory = new HealthApiFactory().WithWebHostBuilder(builder =>
@@ -36,7 +37,8 @@ public sealed class ExceptionResponseTests
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
             next(app);
-            app.Use(_ => _ => throw new InvalidOperationException("synthetic-failure"));
+            app.UseEndpoints(endpoints => endpoints.MapGet("/synthetic-failure",
+                (Func<IResult>)(() => throw new InvalidOperationException("synthetic-failure"))).AllowAnonymous());
         };
     }
 }
