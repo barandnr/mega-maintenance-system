@@ -1,5 +1,7 @@
 # Backend mimarisi
 
+> 16 Kasım 2026 — PR #13 A1 güncellemesi: Kullanıcı Identity + EF Core + PostgreSQL hesap saklama ve sınırlı şemayı açıkça onayladı. Uygulanan kapsam ve güvenlik sınırları [IDENTITY_A1.md](IDENTITY_A1.md) içinde kayıtlıdır. A2/oturum, yönetim ve yetki kararları açık kalır.
+
 ## Kapsam ve karar dayanağı
 
 13 Kasım 2026 tarihli PR #8 görevi .NET 10, Clean Architecture, DDD ve modüler
@@ -22,11 +24,11 @@ doğrulanır. Modüllerin veri sahipliği ve sınırları ayrıca tasarlanmalıd
 | --- | --- | --- |
 | MegaMaintenance.Domain | Onaylanacak iş davranışları için alan katmanı | Yok |
 | MegaMaintenance.Application | Onaylanacak kullanım senaryoları | Domain |
-| MegaMaintenance.Infrastructure | PostgreSQL readiness adaptörü | Application, Domain |
+| MegaMaintenance.Infrastructure | PostgreSQL readiness ve Identity EF saklama adaptörü | Application, Domain |
 | MegaMaintenance.Api | HTTP, DI ve uygulama başlangıcı | Application, Infrastructure |
 
-Domain ve Application proje dosyaları gelecekteki davranışlar için hazırdır.
-Henüz bu katmanlarda ölçülebilir kaynak kod bulunmuyor. Framework ve depolama
+PR #13 A1 ile Domain hesap sınıfı/geçerlilik kuralını, Application framework bağımsız
+hesap saklama sözleşmeleri ve güvenli sonuç modellerini içerir. Framework ve depolama
 bağımsızlığı, iş kurallarının HTTP ve veritabanı değişikliklerinden etkilenmesini
 azaltır. ASP.NET Core, EF Core ve Npgsql bağımlılıkları bu iki katmanın dışında
 tutulur.
@@ -54,8 +56,8 @@ korunur. İlgili kaynaklar [paydaş modeli](STAKEHOLDER_MODEL.md) ve
 PostgreSQL 18, kullanıcı tarafından seçilen ilişkisel veritabanıdır. Açık kaynak
 lisansı ve ilişkisel tutarlılık olanakları, ileride onaylanacak envanter ve geçmiş
 kayıtlarının saklanmasına uygundur. Bu PR'da Npgsql ile salt okunur `SELECT 1`
-bağlantı kontrolü uygulanmıştır. EF Core, entity mapping, DbContext ve migration
-çalışmaları ayrı şema tasarımı aşamasına bağlıdır.
+bağlantı kontrolü uygulanmıştır. PR #13 ile yalnız onaylı Identity deposu için EF Core, DbContext ve ilk migration
+eklendi. Diğer domain şemaları ayrı onaya bağlıdır.
 
 | HTTP yolu | Davranış |
 | --- | --- |

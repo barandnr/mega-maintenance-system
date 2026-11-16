@@ -1,14 +1,17 @@
 # Kimlik doğrulama mimarisi — inceleme taslağı
 
+> 16 Kasım 2026 — PR #13 A1 güncellemesi: Kullanıcı Identity + EF Core + PostgreSQL hesap saklama ve sınırlı şemayı açıkça onayladı. Uygulanan kapsam ve güvenlik sınırları [IDENTITY_A1.md](IDENTITY_A1.md) içinde kayıtlıdır. A2/oturum, yönetim ve yetki kararları açık kalır.
+
 Durum: **Açık / Onay bekliyor**. Tarih: 13 Kasım 2026. PR #12 yalnız karar
 hazırlığıdır; merge edilmesi uygulama, şema veya güvenlik politikası onayı değildir.
-Bu belgede sunulan teknik yaklaşım bir öneridir; hiçbir kontrol uygulanmamıştır.
+A1 saklama kapsamı artık onaylı ve uygulanmıştır; bu belgedeki kalan oturum/erişim
+yaklaşımları öneridir ve uygulanmış değildir.
 
 ## Dayanak ve mevcut durum
 
 [Mimari](ARCHITECTURE.md) ASP.NET Core 10, React SPA ve PostgreSQL 18 temelini
-belgeler. Bugün yalnız sağlık API'leri vardır; hesap, Identity store, migration,
-login ve yetkilendirme bulunmaz. Vite göreli `/api` isteklerini backend'e proxy'ler.
+belgeler. PR #12 hazırlanırken yalnız sağlık API'leri vardı. PR #13 A1 ile Identity store
+ve migration eklendi; login ve yetkilendirme hâlâ bulunmaz. Vite göreli `/api` isteklerini backend'e proxy'ler.
 [Gereksinimler](REQUIREMENTS.md) N-002/Q-14 ve [müşteri modeli](AUTHORIZATION_MODEL.md)
 AK-09 kimlik doğrulama yöntemini açık bırakır. İç hesap ayrımı
 [iç model](INTERNAL_AUTHORIZATION_MODEL.md) IK-09 kapsamındadır.
@@ -65,7 +68,7 @@ claim'leri güncel yetki kararı yerine kullanılmaz.
 | İlk yönetici | Operatörün kontrollü, tek seferlik bootstrap işlemi; ortak varsayılan parola ve açık HTTP bootstrap ucu yok. Yeniden çalıştırma ikinci yönetici üretmesin, işlem denetlensin, geçici sır depoya/loga girmesin | Yetkili operatör IK-07; ilk hesap müşteri verisine sınırsız erişim anlamına gelmez |
 
 PostgreSQL'de Identity EF store adaydır; Npgsql EF provider ayrıca gerekecektir.
-Henüz paket/sürüm/şema seçilmedi veya eklenmedi. Kimlik adaptörü Infrastructure'da,
+A1 paket/sürüm/şeması IDENTITY_A1.md içinde kayıtlıdır; kalan akışlar seçilmedi. Kimlik adaptörü Infrastructure'da,
 HTTP/cookie/antiforgery API'de, iş kapsamı kararları Application'da önerilir;
 Domain Identity/EF bağımlılığı almaz. Data Protection anahtarlarının korumalı kalıcı
 saklanması, çok instance paylaşımı, yedekleme ve rotasyonu production ön koşuludur;

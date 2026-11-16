@@ -1,8 +1,11 @@
 using MegaMaintenance.Infrastructure.Health;
+using MegaMaintenance.Infrastructure.Identity;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddIdentityStorage(builder.Configuration.GetConnectionString("PostgreSql"));
 
 builder.Services.AddSingleton(services => new PostgresReadinessCheck(
     services.GetRequiredService<IConfiguration>().GetConnectionString("PostgreSql")));
