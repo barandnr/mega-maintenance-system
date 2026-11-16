@@ -11,7 +11,8 @@
 | A2.4 — Teslim | Yerel kabul kapıları geçti; Draft PR/CI ayrıca teslimde kaydedilir | Backend/Domain/Application %81, frontend typecheck/lint/build, Vitest %81, Playwright ve diff incelemesi |
 | A3 — Kurtarma/MFA | Kullanıcı kararıyla ertelendi; A2 MFA etkin hesaba parola ile session vermez | Yeniden onay gerektirir; ücretsiz güvenli teslim/kurtarma kanalı, yöntem ve bypass/replay/iptal testleri |
 | B1.1 — İşlem kararı | PR #15 göreviyle onaylandı ve uygulandı; üretim kataloğu sabit boş, gerçek hak yok | [B1.1](AUTHORIZATION_B1_1.md): tek eksiksiz yetki yolu, güncel sentetik kanıt, named policy ve claim/metadata ret testleri |
-| B2 — Kaynak erişimi | Onay bekler; terminal/müşteri verisi açılmadı | Kuruluş/terminal şeması, liste/detay/toplam/yazma izolasyonu, iç not ve sağlayıcı sınırı |
+| B2.1 — Kuruluş/terminal kimliği | PR #16 göreviyle onaylandı ve uygulandı; ayrı MaintenanceContext/şema; gerçek erişim kapalı | [B2.1 kanıtı](MAINTENANCE_CORE_B2_1.md): gerçek PostgreSQL bütünlük, iki migration sırası ve ayrı history |
+| B2.2 ve kaynak erişimi | Onay bekler; dönemli ilişki veya müşteri/terminal erişimi açılmadı | PA/KD/SV/DA ilişki kararları; sonraki envanter ve B2/C1 sorgu/iptal entegrasyonu |
 | C1 — Hesap/izin yönetimi | Onay bekler; registration/aktivasyon/admin yok | AK-01/03/06/07, IK-04/07; kim, kimi, hangi kapsamda yönetebilir? |
 | C2 — Yetki iptali/denetim | Onay bekler; A2 iş yazması semantiğini seçmez | AK-05/08, IK-08/10; devam eden yazma, devir, saklama ve denetim arızası |
 | D1 — React login | Onay bekler; A2 yalnız API ve test tarayıcısı içerir | A2/A3/B1, erişilebilir form, bellek CSRF, hata/anonim/yükleniyor ayrımı |
@@ -23,3 +24,5 @@ Her yeni iş kuralı otomatik test ve gerçek terminal kanıtı gerektirir. Test
 A2 işlemleri hesap satırında sıralanır: logout-all commit'inden önce sıralanan login iptal, sonra sıralanan yeni login geçerlidir. Ek şema olmadan iki sıra test edildi. Gelecek iş yazması/izin kaldırma yarışı ayrıca onaylanmalıdır.
 
 İlk yönetici/aktivasyon prosedürü bilinmediği için gerçek hesap açma yolu yoktur. MFA/kurtarma A3 ertelendi; gerçek terminal yetkileri B2/C1, frontend login D1 olarak açıktır. B1.1 yalnız teknik karar altyapısıdır; P/IP/IR kataloglarını onaylamaz. Session geçmişi saklama süresi seçilmedi; temizlik görevi yoktur.
+
+B2.1 yalnız iki bağımsız kimliği saklar. B1.1'in tek OrganizationId + TerminalId bağlamı, fiziksel sahiplik ile çoklu kuruluş görünürlüğünü henüz açıkça ayıramaz. Gerçek kaynak adaptörü açılmadan önce ayrı sözleşme/sorgu güvenliği tasarımı ve C1 onayı gerekir; B2.1 bu motoru değiştirmez. İlişki kaydı, sağlayıcı bağlamı, konum, cihaz ve yazılım tabloları sonraki onaylı PR'lara ayrıdır.
