@@ -115,6 +115,11 @@ DB ayarının erken okunması ve restart sonrası ring çözme hatası. Son tam 
 başarısız/atlanan test yoktur. Coverage daraltılmadı; migration/snapshot dahildir.
 Coverage kapısındaki beklenen olumsuz fixture çıkışları ürün testi hatası değildir.
 
+İlk GitHub Backend CI çalışması (43828829931) testlere başlamadan Ubuntu sertifika
+güven adımında exit 4 aldı: SSL_CERT_DIR trust komutundan sonra tanımlanıyordu.
+Workflow değişkeni komuttan önce export edecek şekilde düzeltildi. Bu ilk run'da
+backend testleri çalışmadı; son CI sonuçları PR açıklamasında ayrıca izlenir.
+
 ## Riskler ve uygulanmayan alanlar
 
 - Şirketin OS/ağ/TLS/proxy yapısı, DB TLS/ayrıcalıkları ve dağıtımı doğrulanmadı.
