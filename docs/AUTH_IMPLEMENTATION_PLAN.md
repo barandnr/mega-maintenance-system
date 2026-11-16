@@ -1,5 +1,7 @@
 # Kimlik ve erişim için uygulama planı
 
+> 16 Kasım 2026 — PR #13 A1 güncellemesi: Kullanıcı Identity + EF Core + PostgreSQL hesap saklama ve sınırlı şemayı açıkça onayladı. Uygulanan kapsam ve güvenlik sınırları [IDENTITY_A1.md](IDENTITY_A1.md) içinde kayıtlıdır. A2/oturum, yönetim ve yetki kararları açık kalır.
+
 Durum: **Açık / Onay bekliyor**, 13 Kasım 2026. Bu sıralama geliştirme yetkisi
 değildir. Önce [karar sicili](SECURITY_DECISION_REGISTER.md) üzerinden mimari,
 hesap modeli ve ilgili şema ayrıca onaylanmalıdır. Kullanıcı onayı olmadan yeni

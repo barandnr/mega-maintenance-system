@@ -1,5 +1,7 @@
 # Güvenlik karar sicili
 
+> 16 Kasım 2026 — PR #13 A1 güncellemesi: Kullanıcı Identity + EF Core + PostgreSQL hesap saklama ve sınırlı şemayı açıkça onayladı. Uygulanan kapsam ve güvenlik sınırları [IDENTITY_A1.md](IDENTITY_A1.md) içinde kayıtlıdır. A2/oturum, yönetim ve yetki kararları açık kalır.
+
 Durum: **Açık / Onay bekliyor**, 13 Kasım 2026. Satırlar mevcut açık kararları
 yeniden numaralandırmaz veya kapatmaz. Öneri seçeneği kabul edilmiş politika değildir.
 Bu belgenin veya PR'ın merge edilmesi aşağıdaki seçimleri onaylamaz.
