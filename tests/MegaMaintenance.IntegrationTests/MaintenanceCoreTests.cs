@@ -21,6 +21,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
 {
     private static readonly string[] IdentityMigrations = ["20261116055710_InitialIdentityStorage", "20261116074553_AddUserSessions"];
     private static readonly string[] MaintenanceColumns = ["CreatedAtUtc", "DisplayName", "Id"];
+    private static readonly string[] MaintenanceMigrations = ["20261116115544_InitialMaintenanceCore", "20261116132335_AddTerminalLocations"];
 
     public static IEnumerable<object[]> BlankNames()
     {
@@ -56,7 +57,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
         await second.Database.MigrateAsync();
         Assert.Equal(before, await SchemaDefinition(connectionString, maintenanceFirst ? "maintenance" : "public"));
         Assert.Equal(IdentityMigrations, await identity.Database.GetAppliedMigrationsAsync());
-        Assert.Single(await maintenance.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(MaintenanceMigrations, await maintenance.Database.GetAppliedMigrationsAsync());
         Assert.False(identity.Database.HasPendingModelChanges());
         Assert.False(maintenance.Database.HasPendingModelChanges());
         Assert.Empty(await identity.Database.GetPendingMigrationsAsync());
@@ -65,12 +66,12 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
         var tables = await QueryStrings(connectionString,
             "SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public', 'maintenance') ORDER BY 1");
         Assert.Equal([
-            "maintenance.Organizations", "maintenance.Terminals", "maintenance.__EFMigrationsHistory",
+            "maintenance.Locations", "maintenance.Organizations", "maintenance.Terminals", "maintenance.__EFMigrationsHistory",
             "public.AspNetRoleClaims", "public.AspNetRoles", "public.AspNetUserClaims", "public.AspNetUserLogins",
             "public.AspNetUserRoles", "public.AspNetUserTokens", "public.AspNetUsers", "public.UserSessions", "public.__EFMigrationsHistory"
         ], tables.Order(StringComparer.Ordinal));
         Assert.Empty(await QueryStrings(connectionString,
-            "SELECT conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'maintenance' AND c.contype IN ('f', 'u')"));
+            "SELECT conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace JOIN pg_class t ON t.oid = c.conrelid WHERE n.nspname = 'maintenance' AND t.relname IN ('Organizations', 'Terminals') AND c.contype IN ('f', 'u')"));
 
         var id = Guid.NewGuid();
         maintenance.Organizations.Add(Organization.Create(id, "Synthetic migration-order organization", TimeProvider.System));
@@ -100,12 +101,53 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
     }
 
     [Fact]
-    public void DesignFactoryAndMigrationHaveOnlyTheTwoApprovedIndependentTables()
+    public async Task LocationUpgradePreservesExistingCoreDataIdentitySchemaAndMigrationHistory()
+    {
+        var connectionString = await CreateIsolatedDatabase();
+        await using var factory = new AuthApiFactory(connectionString);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
+        var identity = scope.ServiceProvider.GetRequiredService<IdentityStorageContext>();
+        await identity.Database.MigrateAsync();
+        await maintenance.GetService<IMigrator>().MigrateAsync(MaintenanceMigrations[0]);
+        var organization = Organization.Create(Guid.NewGuid(), "Synthetic existing organization", new FixedClock());
+        var terminal = Terminal.Create(Guid.NewGuid(), "Synthetic existing terminal", new FixedClock());
+        maintenance.AddRange(organization, terminal);
+        await maintenance.SaveChangesAsync();
+        var user = await SessionTestAccounts.CreateAsync(factory.Services);
+        var identitySchema = await SchemaDefinition(connectionString, "public");
+        var identityHistory = await QueryStrings(connectionString,
+            """SELECT "MigrationId" || ':' || "ProductVersion" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId" """);
+        var coreHistory = Assert.Single(await QueryStrings(connectionString,
+            """SELECT "MigrationId" || ':' || "ProductVersion" FROM maintenance."__EFMigrationsHistory" """));
+
+        await maintenance.Database.MigrateAsync();
+        maintenance.ChangeTracker.Clear();
+        var readOrganization = await maintenance.Organizations.SingleAsync();
+        var readTerminal = await maintenance.Terminals.SingleAsync();
+        Assert.Equal(organization.Id, readOrganization.Id);
+        Assert.Equal(organization.DisplayName, readOrganization.DisplayName);
+        Assert.Equal(organization.CreatedAtUtc, readOrganization.CreatedAtUtc);
+        Assert.Equal(terminal.Id, readTerminal.Id);
+        Assert.Equal(terminal.DisplayName, readTerminal.DisplayName);
+        Assert.Equal(terminal.CreatedAtUtc, readTerminal.CreatedAtUtc);
+        Assert.Empty(await maintenance.Locations.ToArrayAsync());
+        Assert.Equal(user.Id, (await identity.Users.SingleAsync()).Id);
+        Assert.Equal(identitySchema, await SchemaDefinition(connectionString, "public"));
+        Assert.Equal(identityHistory, await QueryStrings(connectionString,
+            """SELECT "MigrationId" || ':' || "ProductVersion" FROM public."__EFMigrationsHistory" ORDER BY "MigrationId" """));
+        Assert.Contains(coreHistory, await QueryStrings(connectionString,
+            """SELECT "MigrationId" || ':' || "ProductVersion" FROM maintenance."__EFMigrationsHistory" """));
+        Assert.Equal(MaintenanceMigrations, await maintenance.Database.GetAppliedMigrationsAsync());
+    }
+
+    [Fact]
+    public void ExpandedModelPreservesBothCoreEntitiesAndTheOriginalTwoTableMigration()
     {
         using var context = new MaintenanceDesignFactory().CreateDbContext([]);
         Assert.Equal("maintenance", context.Model.GetDefaultSchema());
-        Assert.Equal(["Organizations", "Terminals"], context.Model.GetEntityTypes().Select(entity => entity.GetTableName()!).Order());
-        Assert.All(context.Model.GetEntityTypes(), entity =>
+        Assert.Equal(["Locations", "Organizations", "Terminals"], context.Model.GetEntityTypes().Select(entity => entity.GetTableName()!).Order());
+        Assert.All(context.Model.GetEntityTypes().Where(entity => entity.GetTableName() is "Organizations" or "Terminals"), entity =>
         {
             Assert.Empty(entity.GetForeignKeys());
             Assert.Empty(entity.GetIndexes());
@@ -116,7 +158,8 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
             Assert.Equal("timestamp with time zone", entity.FindProperty("CreatedAtUtc")!.GetColumnType());
         });
         var migrations = context.GetService<IMigrationsAssembly>();
-        var migration = migrations.CreateMigration(Assert.Single(migrations.Migrations).Value, context.Database.ProviderName!);
+        Assert.Equal(MaintenanceMigrations, migrations.Migrations.Keys);
+        var migration = migrations.CreateMigration(migrations.Migrations[MaintenanceMigrations[0]], context.Database.ProviderName!);
         Assert.Equal("maintenance", Assert.Single(migration.UpOperations.OfType<EnsureSchemaOperation>()).Name);
         Assert.Equal(3, migration.UpOperations.Count);
         Assert.All(migration.UpOperations.OfType<CreateTableOperation>(), table =>
@@ -127,12 +170,12 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
             Assert.Equal(2, table.CheckConstraints.Count);
             Assert.NotNull(table.PrimaryKey);
         });
-        var script = context.GetService<IMigrator>().GenerateScript();
+        var script = context.GetService<IMigrator>().GenerateScript(toMigration: MaintenanceMigrations[0]);
         Assert.Contains("maintenance.\"__EFMigrationsHistory\"", script, StringComparison.Ordinal);
         Assert.DoesNotContain("INSERT INTO maintenance.\"Organizations\"", script, StringComparison.Ordinal);
         Assert.DoesNotContain("INSERT INTO maintenance.\"Terminals\"", script, StringComparison.Ordinal);
         Assert.Throws<NotSupportedException>(() => context.GetService<IMigrator>().GenerateScript(
-            fromMigration: Assert.Single(migrations.Migrations).Key, toMigration: "0"));
+            fromMigration: MaintenanceMigrations[0], toMigration: "0"));
     }
 
     [Theory]
