@@ -2,6 +2,7 @@ using MegaMaintenance.Api.Authentication;
 using MegaMaintenance.Api.Authorization;
 using MegaMaintenance.Infrastructure.Health;
 using MegaMaintenance.Infrastructure.Identity;
+using MegaMaintenance.Infrastructure.Persistence;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddIdentityStorage(services => services.GetRequiredService<IConfiguration>().GetConnectionString("PostgreSql"));
+builder.Services.AddMaintenanceStorage(services => services.GetRequiredService<IConfiguration>().GetConnectionString("PostgreSql"));
 builder.AddSecureSessions();
 builder.Services.AddBusinessAccessAuthorization();
 

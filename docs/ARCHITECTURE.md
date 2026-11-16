@@ -1,5 +1,7 @@
 # Backend mimarisi
 
+> 16 Kasım 2026 — PR #16 göreviyle B2.1'in B seçeneği onaylandı ve uygulandı: bağımsız kuruluş ve fiziksel terminal kimlikleri, ayrı MaintenanceContext ve maintenance şeması. İki tablo ilişki, kullanıcı veya erişim oluşturmaz. Migration ayrımı ve test kanıtı [B2.1 kaydındadır](MAINTENANCE_CORE_B2_1.md). Önceki aşama kayıtları aşağıda korunur.
+
 > 16 Kasım 2026 — PR #15 görevi B1.1'in migration içermeyen karar motorunu açıkça onayladı. Application kararı ve API `BusinessAccess` policy'si uygulandı; üretim kataloğu sabit boş olduğundan gerçek iş erişimi açılmaz. Güncel kapsam, sözleşmeler ve test kanıtları [B1.1 kaydındadır](AUTHORIZATION_B1_1.md). Aşağıdaki önceki aşama kayıtları tarihsel bağlamlarıyla korunur.
 
 > 16 Kasım 2026 — A1 ve PR #14 görevindeki A2 onaylıdır. [A1](IDENTITY_A1.md) hesap saklama, [A2](AUTH_SESSION_A2.md) güvenli giriş/oturum uygulamasını ve testlerini kaydeder. Aktivasyon, yönetim, MFA/kurtarma ve terminal yetkileri açık kalır.
@@ -24,9 +26,9 @@ doğrulanır. Modüllerin veri sahipliği ve sınırları ayrıca tasarlanmalıd
 
 | Proje | Sorumluluk | Doğrudan proje referansları |
 | --- | --- | --- |
-| MegaMaintenance.Domain | Onaylanacak iş davranışları için alan katmanı | Yok |
+| MegaMaintenance.Domain | Hesap sınıfı ve bağımsız kuruluş/terminal kimlikleri | Yok |
 | MegaMaintenance.Application | Onaylanacak kullanım senaryoları | Domain |
-| MegaMaintenance.Infrastructure | PostgreSQL readiness ve Identity EF saklama adaptörü | Application, Domain |
+| MegaMaintenance.Infrastructure | PostgreSQL readiness, Identity ve ayrı Maintenance EF saklama modelleri | Application, Domain |
 | MegaMaintenance.Api | HTTP, DI ve uygulama başlangıcı | Application, Infrastructure |
 
 PR #13 A1 ile Domain hesap sınıfı/geçerlilik kuralını, Application framework bağımsız
