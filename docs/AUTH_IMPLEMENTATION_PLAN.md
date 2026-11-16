@@ -9,8 +9,8 @@
 | A2.2 — HTTP sınırı | Uygulandı: beş auth ucu, HTTPS cookie, CSRF, lockout, limiter | Cookie replay/fixation, token yenileme, boyut ve concurrency testleri |
 | A2.3 — Anahtar ve tarayıcı | Uygulandı: eksik production ayarında başlangıç reddi, sertifikalı kalıcı ring | Restart/ortam ayrımı; güvenilir gerçek HTTPS üzerinde masaüstü/mobil Chromium |
 | A2.4 — Teslim | Yerel kabul kapıları geçti; Draft PR/CI ayrıca teslimde kaydedilir | Backend/Domain/Application %81, frontend typecheck/lint/build, Vitest %81, Playwright ve diff incelemesi |
-| A3 — Kurtarma/MFA | Onay/uygulama bekler; A2 MFA etkin hesaba parola ile session vermez | Ücretsiz güvenli teslim/kurtarma kanalı, zorunlu gruplar/yöntem ve bypass/replay/iptal testleri |
-| B1 — İşlem kararı | Onay bekler; default ret izin kataloğu değildir | AK-03, IK-01/05/06; işlemle bağlı kapsam, eksik politika ve çapraz birleşim reddi |
+| A3 — Kurtarma/MFA | Kullanıcı kararıyla ertelendi; A2 MFA etkin hesaba parola ile session vermez | Yeniden onay gerektirir; ücretsiz güvenli teslim/kurtarma kanalı, yöntem ve bypass/replay/iptal testleri |
+| B1.1 — İşlem kararı | PR #15 göreviyle onaylandı ve uygulandı; üretim kataloğu sabit boş, gerçek hak yok | [B1.1](AUTHORIZATION_B1_1.md): tek eksiksiz yetki yolu, güncel sentetik kanıt, named policy ve claim/metadata ret testleri |
 | B2 — Kaynak erişimi | Onay bekler; terminal/müşteri verisi açılmadı | Kuruluş/terminal şeması, liste/detay/toplam/yazma izolasyonu, iç not ve sağlayıcı sınırı |
 | C1 — Hesap/izin yönetimi | Onay bekler; registration/aktivasyon/admin yok | AK-01/03/06/07, IK-04/07; kim, kimi, hangi kapsamda yönetebilir? |
 | C2 — Yetki iptali/denetim | Onay bekler; A2 iş yazması semantiğini seçmez | AK-05/08, IK-08/10; devam eden yazma, devir, saklama ve denetim arızası |
@@ -22,4 +22,4 @@ Her yeni iş kuralı otomatik test ve gerçek terminal kanıtı gerektirir. Test
 
 A2 işlemleri hesap satırında sıralanır: logout-all commit'inden önce sıralanan login iptal, sonra sıralanan yeni login geçerlidir. Ek şema olmadan iki sıra test edildi. Gelecek iş yazması/izin kaldırma yarışı ayrıca onaylanmalıdır.
 
-İlk yönetici/aktivasyon prosedürü bilinmediği için gerçek hesap açma yolu yoktur. MFA/kurtarma A3, terminal yetkileri B1/B2, frontend login D1 olarak açıktır. Session geçmişi saklama süresi seçilmedi; temizlik görevi yoktur.
+İlk yönetici/aktivasyon prosedürü bilinmediği için gerçek hesap açma yolu yoktur. MFA/kurtarma A3 ertelendi; gerçek terminal yetkileri B2/C1, frontend login D1 olarak açıktır. B1.1 yalnız teknik karar altyapısıdır; P/IP/IR kataloglarını onaylamaz. Session geçmişi saklama süresi seçilmedi; temizlik görevi yoktur.

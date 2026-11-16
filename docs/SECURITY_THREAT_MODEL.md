@@ -1,5 +1,7 @@
 # Güvenlik tehdit modeli
 
+> PR #15 güncellemesi: B1.1'in uygulanmış savunmaları [B1.1 kaydında](AUTHORIZATION_B1_1.md) yer alır. Tek eksiksiz izin/kapsam/kaynak/geçerlilik yolu, sunucudan hesap sınıfı, açık handler veto'su, boş üretim kataloğu ve her kararda yeniden kanıt okuma test edildi. Gerçek kaynak sorguları, liste/toplam izolasyonu, kalıcı yetki iptali ve iş yazması yarışı henüz uygulanmadı. Aşağıdaki tarihsel tehditler bu ayrımla okunmalıdır; MFA geliştirmesi ertelendi.
+
 16 Kasım 2026: A2 onaylandı; uygulanmış savunma/test kanıtları son bölümde
 kaydedildi. İlk tablo 13 Kasım tehdit taslağıdır; A2 dışındaki iş yetkilendirme,
 kurtarma ve yönetim testleri gelecekteki kapsamlardır. Örnek A/B verileri sentetiktir.

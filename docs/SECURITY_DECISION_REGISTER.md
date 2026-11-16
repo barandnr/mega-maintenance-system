@@ -1,5 +1,7 @@
 # Güvenlik karar sicili
 
+> Güncel ek: PR #15 göreviyle yalnız B1.1 karar motoru onaylandı ve uygulandı. [B1.1 kaydı](AUTHORIZATION_B1_1.md) teknik kapsamı ve kanıtları açıklar. P-xx/IP-xx/IR-xx taslakları, gerçek atama/devir/kaynak modeli ve aşağıdaki açık iş kararları bu onayla kesinleşmez. MFA geliştirmesi kullanıcının kararıyla ertelendi.
+
 > 16 Kasım 2026 — A1 ve PR #14 görevindeki A2 onaylandı. A2'nin güncel kararı son bölümde, uygulama/test kanıtı [AUTH_SESSION_A2.md](AUTH_SESSION_A2.md) içindedir. Aşağıdaki 13 Kasım tablosu tarihsel karar hazırlığıdır; A2 dışındaki yönetim/yetki kararları açık kalır.
 
 Tarihsel taslak: **Açık / Onay bekliyor**, 13 Kasım 2026. Satırlar mevcut açık kararları
