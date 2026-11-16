@@ -23,6 +23,40 @@ namespace MegaMaintenance.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MegaMaintenance.Domain.Locations.Location", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TerminalId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TerminalId", "ParentId");
+
+                    b.ToTable("Locations", "maintenance", t =>
+                        {
+                            t.HasCheckConstraint("CK_Locations_DisplayName", "length(btrim(\"DisplayName\", U&'\\0009\\000A\\000B\\000C\\000D\\0020\\0085\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000')) > 0");
+
+                            t.HasCheckConstraint("CK_Locations_Id", "\"Id\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("CK_Locations_ParentId", "\"ParentId\" IS NULL OR (\"ParentId\" <> '00000000-0000-0000-0000-000000000000'::uuid AND \"ParentId\" <> \"Id\")");
+
+                            t.HasCheckConstraint("CK_Locations_TerminalId", "\"TerminalId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
             modelBuilder.Entity("MegaMaintenance.Domain.Organizations.Organization", b =>
                 {
                     b.Property<Guid>("Id")
@@ -65,6 +99,21 @@ namespace MegaMaintenance.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Terminals_Id", "\"Id\" <> '00000000-0000-0000-0000-000000000000'::uuid");
                         });
+                });
+
+            modelBuilder.Entity("MegaMaintenance.Domain.Locations.Location", b =>
+                {
+                    b.HasOne("MegaMaintenance.Domain.Terminals.Terminal", null)
+                        .WithMany()
+                        .HasForeignKey("TerminalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MegaMaintenance.Domain.Locations.Location", null)
+                        .WithMany()
+                        .HasForeignKey("TerminalId", "ParentId")
+                        .HasPrincipalKey("TerminalId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

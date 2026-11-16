@@ -1,5 +1,9 @@
 # Backend mimarisi
 
+> 16 Kasım 2026 — PR #17 göreviyle B2.3 terminal konum ağacı onaylandı: Terminal doğal kök, sıfır/çoklu üst konum, aynı adlı kardeşler ve sınırsız model derinliği. Maintenance modeli artık Organizations, Terminals ve Locations içerir. Composite FK, statement trigger'ları ve yalnız Location yazmalarında zorunlu SERIALIZABLE birlikte DB bütünlüğünü korur. Yeni HTTP ucu veya erişim hakkı yoktur. [B2.3 tasarımı ve kanıtı](TERMINAL_LOCATION_TREE_B2_3.md).
+
+> Güncel öncelik Terminal → Konum → Cihaz'dır. B2.2 kuruluş/sağlayıcı/sözleşme/çağrı merkezi ilişkileri ertelendi; DD-01–DD-07 kabul geçmişi korunur. Cihaz geliştirmesi ayrı onay gerektirir. Geçmiş mekanizması gelmeden konum rename/reparent iş akışları açılmaz.
+
 > 16 Kasım 2026 — PR #16 göreviyle B2.1'in B seçeneği onaylandı ve uygulandı: bağımsız kuruluş ve fiziksel terminal kimlikleri, ayrı MaintenanceContext ve maintenance şeması. İki tablo ilişki, kullanıcı veya erişim oluşturmaz. Migration ayrımı ve test kanıtı [B2.1 kaydındadır](MAINTENANCE_CORE_B2_1.md). Önceki aşama kayıtları aşağıda korunur.
 
 > 16 Kasım 2026 — PR #15 görevi B1.1'in migration içermeyen karar motorunu açıkça onayladı. Application kararı ve API `BusinessAccess` policy'si uygulandı; üretim kataloğu sabit boş olduğundan gerçek iş erişimi açılmaz. Güncel kapsam, sözleşmeler ve test kanıtları [B1.1 kaydındadır](AUTHORIZATION_B1_1.md). Aşağıdaki önceki aşama kayıtları tarihsel bağlamlarıyla korunur.
@@ -26,7 +30,7 @@ doğrulanır. Modüllerin veri sahipliği ve sınırları ayrıca tasarlanmalıd
 
 | Proje | Sorumluluk | Doğrudan proje referansları |
 | --- | --- | --- |
-| MegaMaintenance.Domain | Hesap sınıfı ve bağımsız kuruluş/terminal kimlikleri | Yok |
+| MegaMaintenance.Domain | Hesap sınıfı, bağımsız kuruluş/terminal kimlikleri ve terminal konumu | Yok |
 | MegaMaintenance.Application | Onaylanacak kullanım senaryoları | Domain |
 | MegaMaintenance.Infrastructure | PostgreSQL readiness, Identity ve ayrı Maintenance EF saklama modelleri | Application, Domain |
 | MegaMaintenance.Api | HTTP, DI ve uygulama başlangıcı | Application, Infrastructure |
