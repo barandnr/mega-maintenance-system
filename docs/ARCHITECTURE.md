@@ -1,5 +1,7 @@
 # Backend mimarisi
 
+> 16 Kasım 2026 — PR #15 görevi B1.1'in migration içermeyen karar motorunu açıkça onayladı. Application kararı ve API `BusinessAccess` policy'si uygulandı; üretim kataloğu sabit boş olduğundan gerçek iş erişimi açılmaz. Güncel kapsam, sözleşmeler ve test kanıtları [B1.1 kaydındadır](AUTHORIZATION_B1_1.md). Aşağıdaki önceki aşama kayıtları tarihsel bağlamlarıyla korunur.
+
 > 16 Kasım 2026 — A1 ve PR #14 görevindeki A2 onaylıdır. [A1](IDENTITY_A1.md) hesap saklama, [A2](AUTH_SESSION_A2.md) güvenli giriş/oturum uygulamasını ve testlerini kaydeder. Aktivasyon, yönetim, MFA/kurtarma ve terminal yetkileri açık kalır.
 
 ## Kapsam ve karar dayanağı

@@ -49,7 +49,7 @@ public sealed class DataProtectionTests
             .CreateProtector("synthetic-test").Unprotect(value));
     }
 
-    private static Dictionary<string, string?> CreateKeyConfiguration(string condition)
+    internal static Dictionary<string, string?> CreateKeyConfiguration(string condition)
     {
         var directory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../artifacts/a2-test-keys/", Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(directory);

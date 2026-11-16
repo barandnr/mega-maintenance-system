@@ -1,4 +1,5 @@
 using MegaMaintenance.Api.Authentication;
+using MegaMaintenance.Api.Authorization;
 using MegaMaintenance.Infrastructure.Health;
 using MegaMaintenance.Infrastructure.Identity;
 using Microsoft.AspNetCore.DataProtection;
@@ -9,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddIdentityStorage(services => services.GetRequiredService<IConfiguration>().GetConnectionString("PostgreSql"));
 builder.AddSecureSessions();
+builder.Services.AddBusinessAccessAuthorization();
 
 builder.Services.AddSingleton(services => new PostgresReadinessCheck(
     services.GetRequiredService<IConfiguration>().GetConnectionString("PostgreSql")));
