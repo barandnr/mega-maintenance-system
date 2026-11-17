@@ -10,6 +10,43 @@ public sealed class AssetInstallationRaceTests(IdentityDatabaseFixture database,
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task ConcurrentMoveRevalidatesExpectedOpenInstallationAfterAssetLock(bool rollbackWinner)
+    {
+        await using var store = await InstallationTestStore.CreateAsync(database.ConnectionString);
+        var destination = await store.AddLocationAsync();
+        var original = await store.InstallAsync();
+        await using var left = await store.OpenAsync();
+        await using var right = await store.OpenAsync();
+        await using var a = await left.BeginTransactionAsync();
+        await using var b = await right.BeginTransactionAsync();
+        await HistoryTestSupport.ExecuteAsync(right, "SELECT count(*) FROM maintenance.\"AssetInstallations\"");
+        await HistoryTestSupport.ExecuteAsync(left,
+            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{destination}')");
+        var pending = HistoryTestSupport.ExecuteAsync(right,
+            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{store.LocationId}')");
+        await InstallationProtocolProofTests.WaitForLockAsync(store.ConnectionString, right.ProcessID);
+        Assert.False(pending.IsCompleted);
+        if (rollbackWinner) await a.RollbackAsync();
+        else await a.CommitAsync();
+        var error = await Assert.ThrowsAsync<PostgresException>(() => pending);
+        Assert.Equal("23514", error.SqlState);
+        Assert.Equal(rollbackWinner ? "A move requires a different physical location." : "Expected open installation does not exist.", error.MessageText);
+        await b.RollbackAsync();
+        var rows = await store.ReadAsync();
+        var open = Assert.Single(rows, row => row.ClosedRecordedAtUtc is null);
+        Assert.Equal(rollbackWinner ? 1 : 2, rows.Length);
+        Assert.Equal(rollbackWinner ? store.LocationId : destination, open.LocationId);
+        Assert.All(rows, row => Assert.Equal(store.AssetId, row.AssetId));
+        await HistoryTestSupport.ExecuteAsync(right,
+            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{open.Id}','{(rollbackWinner ? destination : store.LocationId)}')");
+        Assert.Equal(Enumerable.Range(1, rollbackWinner ? 2 : 3).Select(number => (long)number),
+            (await store.ReadAsync()).Select(row => row.InstallationNumber));
+        output.WriteLine($"Concurrent move rollbackWinner={rollbackWinner}: actual asset lock wait, 23514, consecutive numbers preserved.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task ParallelOpenOfSameAssetWaitsAndOnlyOneCommitsAcrossAllTerminals(bool differentTerminal)
     {
         await using var store = await InstallationTestStore.CreateAsync(database.ConnectionString);

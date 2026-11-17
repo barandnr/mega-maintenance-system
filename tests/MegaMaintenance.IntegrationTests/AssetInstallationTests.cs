@@ -6,6 +6,51 @@ namespace MegaMaintenance.IntegrationTests;
 [Collection("Identity database")]
 public sealed class AssetInstallationTests(IdentityDatabaseFixture database)
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SameLocationMoveRejectsEvenPositionChangeAndValidMoveReusesNextNumber(bool changePosition)
+    {
+        await using var store = await InstallationTestStore.CreateAsync(database.ConnectionString);
+        var destination = await store.AddLocationAsync();
+        var originalPosition = await store.Positions.InsertAsync("Original move context");
+        var requestedPosition = changePosition ? await store.Positions.InsertAsync("Different move context") : originalPosition;
+        var original = await store.InstallAsync(position: originalPosition);
+        var before = Assert.Single(await store.ReadAsync());
+        await using var connection = await store.OpenAsync();
+        await InstallationTestStore.AssertErrorAsync(connection,
+            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{store.LocationId}','{requestedPosition}')", "23514");
+        var after = Assert.Single(await store.ReadAsync());
+        Assert.Equal(original, after.Id);
+        Assert.Equal(store.AssetId, after.AssetId);
+        Assert.Equal(store.LocationId, after.LocationId);
+        Assert.Equal(originalPosition, after.FunctionalPositionId);
+        Assert.Equal(before.PositionRevisionNumber, after.PositionRevisionNumber);
+        Assert.Equal(before.OpenedRecordedAtUtc, after.OpenedRecordedAtUtc);
+        Assert.Equal(before.OpenedTreeVersion, after.OpenedTreeVersion);
+        Assert.Equal(1, after.InstallationNumber);
+        Assert.Null(after.ClosedRecordedAtUtc);
+
+        await InstallationTestStore.AssertErrorAsync(connection,
+            $"SELECT maintenance.asset_installation_move('{Guid.NewGuid()}','{original}','{destination}')", "23514");
+        await InstallationTestStore.AssertErrorAsync(connection,
+            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{Guid.NewGuid()}','{destination}')", "23514");
+        await InstallationTestStore.AssertErrorAsync(connection,
+            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{store.OtherLocationId}')", "23503");
+        Assert.Null(Assert.Single(await store.ReadAsync()).ClosedRecordedAtUtc);
+
+        await HistoryTestSupport.ExecuteAsync(connection,
+            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{destination}','{requestedPosition}')");
+        var rows = await store.ReadAsync();
+        Assert.Equal([1L, 2L], rows.Select(row => row.InstallationNumber));
+        Assert.Equal(original, rows[0].Id);
+        Assert.NotNull(rows[0].ClosedRecordedAtUtc);
+        Assert.Null(rows[1].ClosedRecordedAtUtc);
+        Assert.Equal(destination, rows[1].LocationId);
+        Assert.Equal(requestedPosition, rows[1].FunctionalPositionId);
+        Assert.All(rows, row => Assert.Equal((store.AssetId, store.TerminalId), (row.AssetId, row.TerminalId)));
+    }
+
     [Fact]
     public async Task FirstInstallationHasDatabaseCutTimesAndOptionalPositionAndMultipleAssetsCanShareContext()
     {

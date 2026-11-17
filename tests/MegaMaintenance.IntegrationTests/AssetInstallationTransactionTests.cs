@@ -226,11 +226,12 @@ public sealed class AssetInstallationTransactionTests(IdentityDatabaseFixture da
     public async Task CommitFailureFromRealDeferredConstraintRollsBackCloseAndReopen()
     {
         await using var store = await InstallationTestStore.CreateAsync(database.ConnectionString);
+        var destination = await store.AddLocationAsync();
         var original = await store.InstallAsync();
         await using var connection = await store.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
         await HistoryTestSupport.ExecuteAsync(connection,
-            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{store.LocationId}')");
+            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{destination}')");
         await using var incompleteHeader = store.Positions.Header(connection, Guid.NewGuid());
         await incompleteHeader.ExecuteNonQueryAsync();
         var error = await Assert.ThrowsAsync<PostgresException>(() => transaction.CommitAsync());
@@ -238,6 +239,8 @@ public sealed class AssetInstallationTransactionTests(IdentityDatabaseFixture da
         Assert.Equal("CK_FunctionalPositions_InitialRevision", error.ConstraintName);
         var row = Assert.Single(await store.ReadAsync());
         Assert.Equal(original, row.Id);
+        Assert.Equal(store.LocationId, row.LocationId);
+        Assert.Equal(1, row.InstallationNumber);
         Assert.Null(row.ClosedRecordedAtUtc);
         output.WriteLine("Actual deferred constraint COMMIT failure: 23514; close and reopen both rolled back.");
     }
@@ -246,6 +249,7 @@ public sealed class AssetInstallationTransactionTests(IdentityDatabaseFixture da
     public async Task FailedReplacementAndSavepointMoveLeaveOriginalOpenAndNumberConsecutive()
     {
         await using var store = await InstallationTestStore.CreateAsync(database.ConnectionString);
+        var destination = await store.AddLocationAsync();
         var original = await store.InstallAsync();
         var alreadyInstalled = await store.AddAssetAsync();
         await store.InstallAsync(alreadyInstalled);
@@ -257,14 +261,19 @@ public sealed class AssetInstallationTransactionTests(IdentityDatabaseFixture da
         {
             await transaction.SaveAsync("move");
             await HistoryTestSupport.ExecuteAsync(connection,
-                $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{store.LocationId}')");
+                $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{destination}')");
             await transaction.RollbackAsync("move");
             await transaction.CommitAsync();
         }
         Assert.All(await store.ReadAsync(), row => Assert.Null(row.ClosedRecordedAtUtc));
+        var originalAfterRollback = Assert.Single((await store.ReadAsync()), row => row.AssetId == store.AssetId);
+        Assert.Equal(original, originalAfterRollback.Id);
+        Assert.Equal(store.LocationId, originalAfterRollback.LocationId);
         await HistoryTestSupport.ExecuteAsync(connection,
-            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{store.LocationId}')");
-        Assert.Equal([1L, 2L], (await store.ReadAsync()).Where(row => row.AssetId == store.AssetId).Select(row => row.InstallationNumber));
+            $"SELECT maintenance.asset_installation_move('{store.AssetId}','{original}','{destination}')");
+        var rows = (await store.ReadAsync()).Where(row => row.AssetId == store.AssetId).ToArray();
+        Assert.Equal([1L, 2L], rows.Select(row => row.InstallationNumber));
+        Assert.Equal(destination, rows[1].LocationId);
     }
 
     [Fact]

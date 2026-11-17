@@ -245,7 +245,17 @@ public partial class AddAssetInstallationHistory
         LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $move$
         DECLARE previous maintenance."AssetInstallations";
         BEGIN
-            previous := maintenance.asset_installation_close(p_asset,p_installation);
+            IF pg_catalog.current_setting('transaction_isolation') <> 'read committed' THEN
+                RAISE EXCEPTION 'Installation requires READ COMMITTED.' USING ERRCODE='25000';
+            END IF;
+            PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_asset::text,16026));
+            SELECT * INTO previous FROM maintenance."AssetInstallations"
+                WHERE "AssetId"=p_asset AND "Id"=p_installation AND "ClosedRecordedAtUtc" IS NULL;
+            IF NOT FOUND THEN RAISE EXCEPTION 'Expected open installation does not exist.' USING ERRCODE='23514'; END IF;
+            IF previous."LocationId" IS NOT DISTINCT FROM p_location THEN
+                RAISE EXCEPTION 'A move requires a different physical location.' USING ERRCODE='23514';
+            END IF;
+            PERFORM maintenance.asset_installation_close(p_asset,p_installation);
             RETURN maintenance.asset_installation_open(p_asset,previous."TerminalId",p_location,p_position,p_expected_tree,p_expected_revision);
         END;
         $move$;

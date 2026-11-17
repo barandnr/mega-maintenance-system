@@ -87,6 +87,22 @@ internal sealed class InstallationTestStore(PositionTestStore positions) : IAsyn
         return id;
     }
 
+    internal async Task<Guid> AddLocationAsync()
+    {
+        var id = Guid.NewGuid();
+        await using var connection = await OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable);
+        await using var command = new NpgsqlCommand("""
+            INSERT INTO maintenance."Locations"("Id","TerminalId","DisplayName","CreatedAtUtc")
+            VALUES(@id,@terminal,'Synthetic move destination',clock_timestamp())
+            """, connection);
+        command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("terminal", TerminalId);
+        await command.ExecuteNonQueryAsync();
+        await transaction.CommitAsync();
+        return id;
+    }
+
     internal static async Task AssertErrorAsync(NpgsqlConnection connection, string sql, string state)
     {
         var error = await Assert.ThrowsAsync<PostgresException>(() => HistoryTestSupport.ExecuteAsync(connection, sql));
