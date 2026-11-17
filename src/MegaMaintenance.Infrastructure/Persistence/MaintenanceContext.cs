@@ -1,3 +1,4 @@
+using MegaMaintenance.Domain.Assets;
 using MegaMaintenance.Domain.Locations;
 using MegaMaintenance.Domain.Organizations;
 using MegaMaintenance.Domain.Terminals;
@@ -7,6 +8,7 @@ namespace MegaMaintenance.Infrastructure.Persistence;
 
 public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> options) : DbContext(options)
 {
+    public DbSet<PhysicalAsset> PhysicalAssets => Set<PhysicalAsset>();
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Terminal> Terminals => Set<Terminal>();
     public DbSet<Location> Locations => Set<Location>();
@@ -17,6 +19,7 @@ public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> opti
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("maintenance");
+        modelBuilder.ApplyConfiguration(new PhysicalAssetConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationConfiguration());
         modelBuilder.ApplyConfiguration(new TerminalConfiguration());
         modelBuilder.ApplyConfiguration(new LocationConfiguration());
