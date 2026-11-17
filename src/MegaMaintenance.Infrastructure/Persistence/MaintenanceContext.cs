@@ -1,6 +1,7 @@
 using MegaMaintenance.Domain.Assets;
 using MegaMaintenance.Domain.Locations;
 using MegaMaintenance.Domain.Organizations;
+using MegaMaintenance.Domain.Positions;
 using MegaMaintenance.Domain.Terminals;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +10,8 @@ namespace MegaMaintenance.Infrastructure.Persistence;
 public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> options) : DbContext(options)
 {
     public DbSet<PhysicalAsset> PhysicalAssets => Set<PhysicalAsset>();
+    public DbSet<FunctionalPosition> FunctionalPositions => Set<FunctionalPosition>();
+    public DbSet<FunctionalPositionRevision> FunctionalPositionRevisions => Set<FunctionalPositionRevision>();
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Terminal> Terminals => Set<Terminal>();
     public DbSet<Location> Locations => Set<Location>();
@@ -20,6 +23,8 @@ public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> opti
     {
         modelBuilder.HasDefaultSchema("maintenance");
         modelBuilder.ApplyConfiguration(new PhysicalAssetConfiguration());
+        modelBuilder.ApplyConfiguration(new FunctionalPositionConfiguration());
+        modelBuilder.ApplyConfiguration(new FunctionalPositionRevisionConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationConfiguration());
         modelBuilder.ApplyConfiguration(new TerminalConfiguration());
         modelBuilder.ApplyConfiguration(new LocationConfiguration());
