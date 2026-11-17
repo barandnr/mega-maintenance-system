@@ -21,13 +21,13 @@ jobs:
         image: postgres:18.7
         env:
           POSTGRES_DB: mega_foundation_tests
-          POSTGRES_USER: mega_tests
+          POSTGRES_USER: mega_history_test_admin
           # This service exists only inside the isolated CI job and contains synthetic data.
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432/tcp
         options: >-
-          --health-cmd "pg_isready -U mega_tests -d mega_foundation_tests"
+          --health-cmd "pg_isready -U mega_history_test_admin -d mega_foundation_tests"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -59,6 +59,8 @@ jobs:
         shell: pwsh
         env:
           MEGA_TEST_POSTGRES_CONNECTION: Host=localhost;Port=${{ job.services.postgres.ports['5432'] }};Database=mega_foundation_tests;Username=mega_tests;SSL Mode=Disable
+          MEGA_TEST_HISTORY_ADMIN_CONNECTION: Host=localhost;Port=${{ job.services.postgres.ports['5432'] }};Database=mega_foundation_tests;Username=mega_history_test_admin;SSL Mode=Disable
+          MEGA_TEST_HISTORY_ISOLATED_CLUSTER: location-history-synthetic-only
         run: ./scripts/Test-Backend.ps1
       - name: Check patch whitespace
         run: git diff --check

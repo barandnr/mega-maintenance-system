@@ -1,5 +1,7 @@
 # Backend mimarisi
 
+> 17 Kasım 2026 — PR #18 B2.3.1 görevi Seçenek A'yı uyguladı: DB'de zorunlu konum revizyonları, terminal transaction grupları ve tutarlı TreeVersion kesitleri. Maintenance modeli üç history tablosuyla genişledi; Locations'ın beş alanı korunur. Ayrı NOLOGIN fonksiyon sahibi, migration önkoşulu ve runtime history DML reddi [B2.3.1 kaydındadır](LOCATION_HISTORY_B2_3_1.md). Gerçek konum yönetimi/C1 erişimi açılmadı.
+
 > 16 Kasım 2026 — PR #17 göreviyle B2.3 terminal konum ağacı onaylandı: Terminal doğal kök, sıfır/çoklu üst konum, aynı adlı kardeşler ve sınırsız model derinliği. Maintenance modeli artık Organizations, Terminals ve Locations içerir. Composite FK, statement trigger'ları ve yalnız Location yazmalarında zorunlu SERIALIZABLE birlikte DB bütünlüğünü korur. Yeni HTTP ucu veya erişim hakkı yoktur. [B2.3 tasarımı ve kanıtı](TERMINAL_LOCATION_TREE_B2_3.md).
 
 > Güncel öncelik Terminal → Konum → Cihaz'dır. B2.2 kuruluş/sağlayıcı/sözleşme/çağrı merkezi ilişkileri ertelendi; DD-01–DD-07 kabul geçmişi korunur. Cihaz geliştirmesi ayrı onay gerektirir. Geçmiş mekanizması gelmeden konum rename/reparent iş akışları açılmaz.

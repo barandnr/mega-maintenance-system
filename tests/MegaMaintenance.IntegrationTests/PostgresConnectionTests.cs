@@ -3,6 +3,7 @@ using Npgsql;
 
 namespace MegaMaintenance.IntegrationTests;
 
+[Collection("Identity database")]
 public sealed class PostgresConnectionTests
 {
     [PostgresFact]

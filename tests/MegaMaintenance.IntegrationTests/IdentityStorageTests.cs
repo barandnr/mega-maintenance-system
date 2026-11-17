@@ -24,6 +24,7 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
         Assert.True(settings.Database?.EndsWith("_tests", StringComparison.Ordinal) == true);
         Assert.Contains(settings.Host, LocalHosts);
         Assert.NotEqual(Environment.GetEnvironmentVariable("ConnectionStrings__PostgreSql"), ConnectionString);
+        await HistoryTestEnvironment.PrepareAsync(ConnectionString);
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
         Assert.Equal(18, connection.PostgreSqlVersion.Major);
