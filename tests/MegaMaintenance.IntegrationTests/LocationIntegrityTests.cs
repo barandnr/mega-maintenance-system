@@ -183,7 +183,7 @@ public sealed class LocationIntegrityTests(IdentityDatabaseFixture database)
         var before = await store.ReadAsync();
         var error = await Assert.ThrowsAsync<PostgresException>(() => store.ExecuteAsync(
             operation == "DELETE" ? """DELETE FROM maintenance."Locations" WHERE "TerminalId" = @terminal"""
-                : """TRUNCATE maintenance."Locations" """, IsolationLevel.Serializable,
+                : """TRUNCATE maintenance."Locations",maintenance."LocationRevisions" """, IsolationLevel.Serializable,
             LocationTestStore.Parameter("terminal", NpgsqlDbType.Uuid, store.TerminalId)));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
         Assert.Equal(before, await store.ReadAsync());
@@ -312,13 +312,13 @@ public sealed class LocationIntegrityTests(IdentityDatabaseFixture database)
         Assert.All(entity.GetForeignKeys(), key => Assert.Equal(DeleteBehavior.Restrict, key.DeleteBehavior));
         Assert.Contains(entity.GetKeys(), key => key.Properties.Select(property => property.Name).SequenceEqual(["TerminalId", "Id"]));
         var assembly = context.GetService<IMigrationsAssembly>();
-        var migrationId = assembly.Migrations.Keys.Last();
+        const string migrationId = "20261116132335_AddTerminalLocations";
         var migration = assembly.CreateMigration(assembly.Migrations[migrationId], context.Database.ProviderName!);
         Assert.Equal("Locations", Assert.Single(migration.UpOperations.OfType<CreateTableOperation>()).Name);
         Assert.Single(migration.UpOperations.OfType<CreateIndexOperation>());
         Assert.Single(migration.UpOperations.OfType<SqlOperation>());
         Assert.Equal(3, migration.UpOperations.Count);
-        var script = context.GetService<IMigrator>().GenerateScript(fromMigration: "20261116115544_InitialMaintenanceCore");
+        var script = context.GetService<IMigrator>().GenerateScript(fromMigration: "20261116115544_InitialMaintenanceCore", toMigration: migrationId);
         Assert.DoesNotContain("AspNet", script, StringComparison.Ordinal);
         Assert.DoesNotContain("UserSessions", script, StringComparison.Ordinal);
         Assert.DoesNotContain("ALTER TABLE maintenance.\"Terminals\"", script, StringComparison.Ordinal);

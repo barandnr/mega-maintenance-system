@@ -21,7 +21,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
 {
     private static readonly string[] IdentityMigrations = ["20261116055710_InitialIdentityStorage", "20261116074553_AddUserSessions"];
     private static readonly string[] MaintenanceColumns = ["CreatedAtUtc", "DisplayName", "Id"];
-    private static readonly string[] MaintenanceMigrations = ["20261116115544_InitialMaintenanceCore", "20261116132335_AddTerminalLocations"];
+    private static readonly string[] MaintenanceMigrations = ["20261116115544_InitialMaintenanceCore", "20261116132335_AddTerminalLocations", "20261117053448_AddLocationHistory"];
 
     public static IEnumerable<object[]> BlankNames()
     {
@@ -66,7 +66,8 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
         var tables = await QueryStrings(connectionString,
             "SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public', 'maintenance') ORDER BY 1");
         Assert.Equal([
-            "maintenance.Locations", "maintenance.Organizations", "maintenance.Terminals", "maintenance.__EFMigrationsHistory",
+            "maintenance.LocationChangeSets", "maintenance.LocationRevisions", "maintenance.Locations",
+            "maintenance.Organizations", "maintenance.TerminalLocationHistoryHeads", "maintenance.Terminals", "maintenance.__EFMigrationsHistory",
             "public.AspNetRoleClaims", "public.AspNetRoles", "public.AspNetUserClaims", "public.AspNetUserLogins",
             "public.AspNetUserRoles", "public.AspNetUserTokens", "public.AspNetUsers", "public.UserSessions", "public.__EFMigrationsHistory"
         ], tables.Order(StringComparer.Ordinal));
@@ -146,7 +147,8 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
     {
         using var context = new MaintenanceDesignFactory().CreateDbContext([]);
         Assert.Equal("maintenance", context.Model.GetDefaultSchema());
-        Assert.Equal(["Locations", "Organizations", "Terminals"], context.Model.GetEntityTypes().Select(entity => entity.GetTableName()!).Order());
+        Assert.Equal(["LocationChangeSets", "LocationRevisions", "Locations", "Organizations", "TerminalLocationHistoryHeads", "Terminals"],
+            context.Model.GetEntityTypes().Select(entity => entity.GetTableName()!).Order());
         Assert.All(context.Model.GetEntityTypes().Where(entity => entity.GetTableName() is "Organizations" or "Terminals"), entity =>
         {
             Assert.Empty(entity.GetForeignKeys());

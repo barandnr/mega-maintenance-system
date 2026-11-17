@@ -10,6 +10,9 @@ public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> opti
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<Terminal> Terminals => Set<Terminal>();
     public DbSet<Location> Locations => Set<Location>();
+    public DbSet<TerminalLocationHistoryHead> TerminalLocationHistoryHeads => Set<TerminalLocationHistoryHead>();
+    public DbSet<LocationChangeSet> LocationChangeSets => Set<LocationChangeSet>();
+    public DbSet<LocationRevision> LocationRevisions => Set<LocationRevision>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -17,5 +20,8 @@ public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> opti
         modelBuilder.ApplyConfiguration(new OrganizationConfiguration());
         modelBuilder.ApplyConfiguration(new TerminalConfiguration());
         modelBuilder.ApplyConfiguration(new LocationConfiguration());
+        modelBuilder.ApplyConfiguration(new HistoryHeadConfiguration());
+        modelBuilder.ApplyConfiguration(new HistoryChangeSetConfiguration());
+        modelBuilder.ApplyConfiguration(new HistoryRevisionConfiguration());
     }
 }
