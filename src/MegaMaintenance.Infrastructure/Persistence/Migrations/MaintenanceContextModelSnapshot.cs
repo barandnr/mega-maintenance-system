@@ -23,6 +23,48 @@ namespace MegaMaintenance.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MegaMaintenance.Domain.Assets.PhysicalAsset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Manufacturer")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Model")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SerialNumber")
+                        .HasColumnType("text");
+
+                    b.Property<short>("SerialNumberPresence")
+                        .HasColumnType("smallint");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PhysicalAssets", "maintenance", t =>
+                        {
+                            t.HasCheckConstraint("CK_PhysicalAssets_DisplayName", "length(btrim(\"DisplayName\", U&'\\0009\\000A\\000B\\000C\\000D\\0020\\0085\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000')) > 0");
+
+                            t.HasCheckConstraint("CK_PhysicalAssets_Id", "\"Id\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("CK_PhysicalAssets_Manufacturer", "\"Manufacturer\" IS NULL OR (length(btrim(\"Manufacturer\", U&'\\0009\\000A\\000B\\000C\\000D\\0020\\0085\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000')) > 0)");
+
+                            t.HasCheckConstraint("CK_PhysicalAssets_Model", "\"Model\" IS NULL OR (length(btrim(\"Model\", U&'\\0009\\000A\\000B\\000C\\000D\\0020\\0085\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000')) > 0)");
+
+                            t.HasCheckConstraint("CK_PhysicalAssets_SerialNumber", "(\"SerialNumberPresence\" = 1 AND \"SerialNumber\" IS NOT NULL AND (length(btrim(\"SerialNumber\", U&'\\0009\\000A\\000B\\000C\\000D\\0020\\0085\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000')) > 0)) OR (\"SerialNumberPresence\" IN (0,2) AND \"SerialNumber\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_PhysicalAssets_SerialNumberPresence", "\"SerialNumberPresence\" IN (0,1,2)");
+                        });
+                });
+
             modelBuilder.Entity("MegaMaintenance.Domain.Locations.Location", b =>
                 {
                     b.Property<Guid>("Id")
