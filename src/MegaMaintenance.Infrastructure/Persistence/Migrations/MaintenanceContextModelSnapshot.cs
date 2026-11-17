@@ -23,6 +23,74 @@ namespace MegaMaintenance.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MegaMaintenance.Domain.Assets.AssetInstallation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedRecordedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("FunctionalPositionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("InstallationNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("InstalledEffectiveAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("OpenedRecordedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("OpenedTreeVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("PositionRevisionNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("RemovedEffectiveAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TerminalId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssetId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AssetInstallations_OneOpenPerAsset")
+                        .HasFilter("\"ClosedRecordedAtUtc\" IS NULL");
+
+                    b.HasIndex("AssetId", "InstallationNumber")
+                        .IsUnique();
+
+                    b.HasIndex("TerminalId", "LocationId");
+
+                    b.HasIndex("TerminalId", "OpenedTreeVersion");
+
+                    b.HasIndex("TerminalId", "FunctionalPositionId", "PositionRevisionNumber");
+
+                    b.ToTable("AssetInstallations", "maintenance", t =>
+                        {
+                            t.HasCheckConstraint("CK_AssetInstallations_Id", "\"Id\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("CK_AssetInstallations_Number", "\"InstallationNumber\" > 0");
+
+                            t.HasCheckConstraint("CK_AssetInstallations_Position", "(\"FunctionalPositionId\" IS NULL AND \"PositionRevisionNumber\" IS NULL) OR (\"FunctionalPositionId\" IS NOT NULL AND \"PositionRevisionNumber\" IS NOT NULL AND \"PositionRevisionNumber\" > 0)");
+
+                            t.HasCheckConstraint("CK_AssetInstallations_RecordingTime", "isfinite(\"OpenedRecordedAtUtc\") AND (\"ClosedRecordedAtUtc\" IS NULL OR (isfinite(\"ClosedRecordedAtUtc\") AND \"ClosedRecordedAtUtc\" >= \"OpenedRecordedAtUtc\"))");
+
+                            t.HasCheckConstraint("CK_AssetInstallations_UnknownEffectiveTime", "\"InstalledEffectiveAtUtc\" IS NULL AND \"RemovedEffectiveAtUtc\" IS NULL");
+                        });
+                });
+
             modelBuilder.Entity("MegaMaintenance.Domain.Assets.PhysicalAsset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -326,6 +394,33 @@ namespace MegaMaintenance.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_HistoryHeads_Version", "\"LastTreeVersion\" >= 0");
                         });
+                });
+
+            modelBuilder.Entity("MegaMaintenance.Domain.Assets.AssetInstallation", b =>
+                {
+                    b.HasOne("MegaMaintenance.Domain.Assets.PhysicalAsset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MegaMaintenance.Domain.Locations.Location", null)
+                        .WithMany()
+                        .HasForeignKey("TerminalId", "LocationId")
+                        .HasPrincipalKey("TerminalId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MegaMaintenance.Infrastructure.Persistence.LocationChangeSet", null)
+                        .WithMany()
+                        .HasForeignKey("TerminalId", "OpenedTreeVersion")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MegaMaintenance.Domain.Positions.FunctionalPositionRevision", null)
+                        .WithMany()
+                        .HasForeignKey("TerminalId", "FunctionalPositionId", "PositionRevisionNumber")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("MegaMaintenance.Domain.Locations.Location", b =>

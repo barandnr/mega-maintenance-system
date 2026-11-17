@@ -10,6 +10,7 @@ namespace MegaMaintenance.Infrastructure.Persistence;
 public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> options) : DbContext(options)
 {
     public DbSet<PhysicalAsset> PhysicalAssets => Set<PhysicalAsset>();
+    public DbSet<AssetInstallation> AssetInstallations => Set<AssetInstallation>();
     public DbSet<FunctionalPosition> FunctionalPositions => Set<FunctionalPosition>();
     public DbSet<FunctionalPositionRevision> FunctionalPositionRevisions => Set<FunctionalPositionRevision>();
     public DbSet<Organization> Organizations => Set<Organization>();
@@ -23,6 +24,7 @@ public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> opti
     {
         modelBuilder.HasDefaultSchema("maintenance");
         modelBuilder.ApplyConfiguration(new PhysicalAssetConfiguration());
+        modelBuilder.ApplyConfiguration(new AssetInstallationConfiguration());
         modelBuilder.ApplyConfiguration(new FunctionalPositionConfiguration());
         modelBuilder.ApplyConfiguration(new FunctionalPositionRevisionConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationConfiguration());

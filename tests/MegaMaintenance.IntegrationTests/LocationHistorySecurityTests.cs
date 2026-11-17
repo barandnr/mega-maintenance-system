@@ -150,7 +150,7 @@ public sealed class LocationHistorySecurityTests(IdentityDatabaseFixture databas
             "DELETE" => $"DELETE FROM maintenance.\"{table}\" WHERE \"TerminalId\"=@terminal",
             // Include the referencing table so FK preflight cannot mask the append-only trigger.
             _ => table == "LocationChangeSets"
-                ? """TRUNCATE maintenance."LocationChangeSets",maintenance."LocationRevisions" """
+                ? """TRUNCATE maintenance."LocationChangeSets",maintenance."LocationRevisions",maintenance."AssetInstallations" """
                 : """TRUNCATE maintenance."LocationRevisions" """
         };
         var error = await Assert.ThrowsAsync<PostgresException>(() => store.ExecuteAsync(sql, IsolationLevel.Serializable,
