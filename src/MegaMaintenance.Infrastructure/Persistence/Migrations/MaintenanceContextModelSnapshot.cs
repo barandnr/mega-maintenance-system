@@ -121,6 +121,67 @@ namespace MegaMaintenance.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MegaMaintenance.Domain.Positions.FunctionalPosition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TerminalId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("FunctionalPositions", "maintenance", t =>
+                        {
+                            t.HasCheckConstraint("CK_FunctionalPositions_Id", "\"Id\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("CK_FunctionalPositions_TerminalId", "\"TerminalId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+                        });
+                });
+
+            modelBuilder.Entity("MegaMaintenance.Domain.Positions.FunctionalPositionRevision", b =>
+                {
+                    b.Property<Guid>("TerminalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PositionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("RevisionNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long?>("PreviousRevisionNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<string>("TagNumber")
+                        .HasColumnType("text");
+
+                    b.HasKey("TerminalId", "PositionId", "RevisionNumber");
+
+                    b.HasIndex("TerminalId", "PositionId", "PreviousRevisionNumber");
+
+                    b.ToTable("FunctionalPositionRevisions", "maintenance", t =>
+                        {
+                            t.HasCheckConstraint("CK_PositionRevisions_DisplayName", "length(btrim(\"DisplayName\", U&'\\0009\\000A\\000B\\000C\\000D\\0020\\0085\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000')) > 0");
+
+                            t.HasCheckConstraint("CK_PositionRevisions_Sequence", "(\"RevisionNumber\" = 1 AND \"PreviousRevisionNumber\" IS NULL) OR (\"RevisionNumber\" > 1 AND \"PreviousRevisionNumber\" IS NOT NULL AND \"PreviousRevisionNumber\" = \"RevisionNumber\" - 1)");
+
+                            t.HasCheckConstraint("CK_PositionRevisions_TagNumber", "\"TagNumber\" IS NULL OR (length(btrim(\"TagNumber\", U&'\\0009\\000A\\000B\\000C\\000D\\0020\\0085\\00A0\\1680\\2000\\2001\\2002\\2003\\2004\\2005\\2006\\2007\\2008\\2009\\200A\\2028\\2029\\202F\\205F\\3000')) > 0)");
+                        });
+                });
+
             modelBuilder.Entity("MegaMaintenance.Domain.Terminals.Terminal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -282,6 +343,30 @@ namespace MegaMaintenance.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("MegaMaintenance.Domain.Positions.FunctionalPosition", b =>
+                {
+                    b.HasOne("MegaMaintenance.Domain.Terminals.Terminal", null)
+                        .WithMany()
+                        .HasForeignKey("TerminalId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MegaMaintenance.Domain.Positions.FunctionalPositionRevision", b =>
+                {
+                    b.HasOne("MegaMaintenance.Domain.Positions.FunctionalPosition", null)
+                        .WithMany("Revisions")
+                        .HasForeignKey("TerminalId", "PositionId")
+                        .HasPrincipalKey("TerminalId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MegaMaintenance.Domain.Positions.FunctionalPositionRevision", null)
+                        .WithMany()
+                        .HasForeignKey("TerminalId", "PositionId", "PreviousRevisionNumber")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("MegaMaintenance.Infrastructure.Persistence.LocationChangeSet", b =>
                 {
                     b.HasOne("MegaMaintenance.Infrastructure.Persistence.TerminalLocationHistoryHead", null)
@@ -325,6 +410,11 @@ namespace MegaMaintenance.Infrastructure.Persistence.Migrations
                         .HasForeignKey("TerminalId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MegaMaintenance.Domain.Positions.FunctionalPosition", b =>
+                {
+                    b.Navigation("Revisions");
                 });
 #pragma warning restore 612, 618
         }

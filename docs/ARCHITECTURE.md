@@ -1,5 +1,7 @@
 # Backend mimarisi
 
+> 17 Kasım 2026 — PR #20-A B2.5, açık kullanıcı onayıyla FunctionalPosition kimliği ve ad/tag revizyonlarını ekler. İki tablo, atomik ilk revizyon için deferred constraint trigger, Position satırı kilidiyle kesintisiz append-only zincir ve kapalı ACL vardır. Location/PhysicalAsset bağı veya yeni iş erişimi yoktur. Mevcut cihaz, konum, history ve yetkilendirme korunur. [B2.5 modeli ve kanıtları](FUNCTIONAL_POSITION_REVISIONS_B2_5.md).
+
 > 17 Kasım 2026 — PR #19 B2.4 göreviyle onaylanan Seçenek A, yalnız bağımsız PhysicalAsset kimliği ve temel tanımlayıcı alanları ekler. PhysicalAssets tablosunda altı CHECK, tüm alanlarda değişmezlik ve UPDATE/DELETE/TRUNCATE guard'ı vardır. Runtime erişimi açılmaz; beklenmeyen default ACL migration'ı tamamen geri alır. Terminal/konum/yerleşim ilişkisi ve API yoktur. [B2.4 modeli ve kanıtları](PHYSICAL_ASSET_IDENTITY_B2_4.md).
 
 > 17 Kasım 2026 — PR #18 B2.3.1 görevi Seçenek A'yı uyguladı: DB'de zorunlu konum revizyonları, terminal transaction grupları ve tutarlı TreeVersion kesitleri. Maintenance modeli üç history tablosuyla genişledi; Locations'ın beş alanı korunur. Ayrı NOLOGIN fonksiyon sahibi, migration önkoşulu ve runtime history DML reddi [B2.3.1 kaydındadır](LOCATION_HISTORY_B2_3_1.md). Gerçek konum yönetimi/C1 erişimi açılmadı.

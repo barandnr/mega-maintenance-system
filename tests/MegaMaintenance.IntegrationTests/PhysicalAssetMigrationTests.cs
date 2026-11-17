@@ -58,13 +58,13 @@ public sealed class PhysicalAssetMigrationTests(IdentityDatabaseFixture database
         var before = await ExistingState(connectionString);
         var oldHistory = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
         var identityHistory = (await identity.Database.GetAppliedMigrationsAsync()).ToArray();
-        await context.Database.MigrateAsync();
+        await context.GetService<IMigrator>().MigrateAsync(AssetTestStore.Migration);
         Assert.Equal(before, await ExistingState(connectionString));
         Assert.Equal(oldHistory.Append(AssetTestStore.Migration), await context.Database.GetAppliedMigrationsAsync());
         Assert.Equal(identityHistory, await identity.Database.GetAppliedMigrationsAsync());
         Assert.Empty(await context.PhysicalAssets.ToArrayAsync());
-        await context.Database.MigrateAsync();
-        var script = context.GetService<IMigrator>().GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent);
+        await context.GetService<IMigrator>().MigrateAsync(AssetTestStore.Migration);
+        var script = context.GetService<IMigrator>().GenerateScript(toMigration: AssetTestStore.Migration, options: MigrationsSqlGenerationOptions.Idempotent);
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await HistoryTestSupport.ExecuteAsync(connection, script);
@@ -99,7 +99,7 @@ public sealed class PhysicalAssetMigrationTests(IdentityDatabaseFixture database
         await connection.OpenAsync();
         var before = await ExistingState(connectionString);
         await HistoryTestSupport.ExecuteAsync(connection, $"ALTER DEFAULT PRIVILEGES {scopeSql} GRANT {privilege} TO {grantee}");
-        var error = await Assert.ThrowsAsync<PostgresException>(() => context.Database.MigrateAsync());
+        var error = await Assert.ThrowsAsync<PostgresException>(() => context.GetService<IMigrator>().MigrateAsync(AssetTestStore.Migration));
         Assert.Equal("42501", error.SqlState);
         Assert.Equal("Unexpected physical asset privileges; operator review required.", error.MessageText);
         await using var command = new NpgsqlCommand("""
@@ -115,7 +115,7 @@ public sealed class PhysicalAssetMigrationTests(IdentityDatabaseFixture database
         Assert.Equal(3, (await context.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(before, await ExistingState(connectionString));
         await HistoryTestSupport.ExecuteAsync(connection, $"ALTER DEFAULT PRIVILEGES {scopeSql} REVOKE {privilege} FROM {grantee}");
-        await context.Database.MigrateAsync();
+        await context.GetService<IMigrator>().MigrateAsync(AssetTestStore.Migration);
         Assert.Equal(4, (await context.Database.GetAppliedMigrationsAsync()).Count());
     }
 
