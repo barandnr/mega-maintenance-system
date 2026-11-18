@@ -183,7 +183,7 @@ public sealed class LocationIntegrityTests(IdentityDatabaseFixture database)
         var before = await store.ReadAsync();
         var error = await Assert.ThrowsAsync<PostgresException>(() => store.ExecuteAsync(
             operation == "DELETE" ? """DELETE FROM maintenance."Locations" WHERE "TerminalId" = @terminal"""
-                : """TRUNCATE maintenance."Locations",maintenance."LocationRevisions" """, IsolationLevel.Serializable,
+                : """TRUNCATE maintenance."Locations",maintenance."LocationRevisions",maintenance."AssetInstallations" """, IsolationLevel.Serializable,
             LocationTestStore.Parameter("terminal", NpgsqlDbType.Uuid, store.TerminalId)));
         Assert.Equal(PostgresErrorCodes.InsufficientPrivilege, error.SqlState);
         Assert.Equal(before, await store.ReadAsync());

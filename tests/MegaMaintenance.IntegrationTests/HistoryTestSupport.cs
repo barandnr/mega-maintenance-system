@@ -18,7 +18,8 @@ internal static class HistoryTestSupport
         using var identifiers = new NpgsqlCommandBuilder();
         await using var command = new NpgsqlCommand("CREATE DATABASE " + identifiers.QuoteIdentifier(name), connection);
         await command.ExecuteNonQueryAsync();
-        return new NpgsqlConnectionStringBuilder(validatedConnection) { Database = name }.ConnectionString;
+        // Each isolated DB has its own connection string. Avoid retaining an idle pool per test DB.
+        return new NpgsqlConnectionStringBuilder(validatedConnection) { Database = name, Pooling = false }.ConnectionString;
     }
 
     internal static async Task<LocationRevision[]> RevisionsAsync(LocationTestStore store)

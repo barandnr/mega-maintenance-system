@@ -2,6 +2,8 @@ using MegaMaintenance.Domain.Positions;
 using MegaMaintenance.Domain.Terminals;
 using MegaMaintenance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using NpgsqlTypes;
@@ -22,12 +24,12 @@ internal sealed class PositionTestStore : IAsyncDisposable
         Factory = new AuthApiFactory(connectionString);
     }
 
-    internal static async Task<PositionTestStore> CreateAsync(string validatedConnection, bool isolated = false)
+    internal static async Task<PositionTestStore> CreateAsync(string validatedConnection, bool isolated = false, string? migration = null)
     {
         var store = new PositionTestStore(isolated ? await HistoryTestSupport.CreateDatabaseAsync(validatedConnection) : validatedConnection);
         await using var scope = store.Factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
-        await context.Database.MigrateAsync();
+        await context.GetService<IMigrator>().MigrateAsync(migration);
         context.AddRange(Terminal.Create(store.TerminalId, "Synthetic position terminal", TimeProvider.System),
             Terminal.Create(store.OtherTerminalId, "Synthetic separate position terminal", TimeProvider.System));
         await context.SaveChangesAsync();

@@ -27,7 +27,7 @@ public sealed class PhysicalAssetSecurityTests(IdentityDatabaseFixture database)
             """UPDATE maintenance."PhysicalAssets" SET "DisplayName"='changed' WHERE false""",
             """DELETE FROM maintenance."PhysicalAssets" """,
             """DELETE FROM maintenance."PhysicalAssets" WHERE false""",
-            """TRUNCATE maintenance."PhysicalAssets" """
+            """TRUNCATE maintenance."PhysicalAssets",maintenance."AssetInstallations" """
         })
         {
             await using var command = new NpgsqlCommand(sql, connection);

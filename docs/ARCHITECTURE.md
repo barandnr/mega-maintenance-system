@@ -1,5 +1,7 @@
 # Backend mimarisi
 
+> 17 Kasım 2026 — B2.6 açık kullanıcı onayıyla Seçenek B’yi uygular. AssetInstallations, tek açık cihaz kurulumu, tarihsel Location/Position kesiti, READ COMMITTED kontrollü açma/kapatma/aynı terminal taşıma/cihaz değiştirme ve zorunlu Position transaction marker’ı ekler. Ayrı NOLOGIN writer yalnız yeni tabloda dar haklar alır. Runtime iş erişimi varsayılan rettir. [B2.6 uygulaması ve test kanıtları](ASSET_INSTALLATION_HISTORY_B2_6.md).
+
 > 17 Kasım 2026 — PR #20-A B2.5, açık kullanıcı onayıyla FunctionalPosition kimliği ve ad/tag revizyonlarını ekler. İki tablo, atomik ilk revizyon için deferred constraint trigger, Position satırı kilidiyle kesintisiz append-only zincir ve kapalı ACL vardır. Location/PhysicalAsset bağı veya yeni iş erişimi yoktur. Mevcut cihaz, konum, history ve yetkilendirme korunur. [B2.5 modeli ve kanıtları](FUNCTIONAL_POSITION_REVISIONS_B2_5.md).
 
 > 17 Kasım 2026 — PR #19 B2.4 göreviyle onaylanan Seçenek A, yalnız bağımsız PhysicalAsset kimliği ve temel tanımlayıcı alanları ekler. PhysicalAssets tablosunda altı CHECK, tüm alanlarda değişmezlik ve UPDATE/DELETE/TRUNCATE guard'ı vardır. Runtime erişimi açılmaz; beklenmeyen default ACL migration'ı tamamen geri alır. Terminal/konum/yerleşim ilişkisi ve API yoktur. [B2.4 modeli ve kanıtları](PHYSICAL_ASSET_IDENTITY_B2_4.md).

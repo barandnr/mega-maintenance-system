@@ -68,6 +68,23 @@ internal static class HistoryTestEnvironment
         var preparation = await File.ReadAllTextAsync(Path.Combine(repository, "ops", "postgresql", "prepare-location-history-role.sql"));
         command.CommandText = preparation.Replace(":\"migration_role\"", "\"mega_tests\"", StringComparison.Ordinal);
         await command.ExecuteNonQueryAsync(); // Exercise the delivered operator prerequisite, outside EF.
+        command.CommandText = "SELECT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='mega_asset_installation_writer')";
+        if (!Assert.IsType<bool>(await command.ExecuteScalarAsync()))
+        {
+            using var design = new MaintenanceDesignFactory().CreateDbContext([]);
+            var assembly = design.GetService<IMigrationsAssembly>();
+            var definition = assembly.CreateMigration(assembly.Migrations[InstallationTestStore.Migration], design.Database.ProviderName!);
+            command.CommandText = Assert.IsType<SqlOperation>(definition.UpOperations[0]).Sql;
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync());
+            Assert.Equal("42501", refused.SqlState);
+            Assert.Equal("Prepare the restricted NOLOGIN installation writer before this migration.", refused.MessageText);
+            Console.WriteLine("Isolated bootstrap: missing installation writer rejected with 42501.");
+        }
+        var installationPreparation = await File.ReadAllTextAsync(Path.Combine(repository, "ops", "postgresql", "prepare-asset-installation-role.sql"));
+        command.CommandText = installationPreparation.Replace(":\"migration_role\"", "\"mega_tests\"", StringComparison.Ordinal);
+        await command.ExecuteNonQueryAsync();
+        command.CommandText = "SELECT NOT pg_has_role('mega_history_runtime','mega_asset_installation_writer','MEMBER')";
+        Assert.Equal(true, await command.ExecuteScalarAsync());
         command.CommandText = "SELECT NOT pg_has_role('mega_history_runtime','mega_location_history_writer','MEMBER')";
         Assert.Equal(true, await command.ExecuteScalarAsync());
         using var identifiers = new NpgsqlCommandBuilder();

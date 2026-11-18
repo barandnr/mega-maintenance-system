@@ -30,8 +30,8 @@ public sealed class FunctionalPositionSecurityTests(IdentityDatabaseFixture data
             """DELETE FROM maintenance."FunctionalPositionRevisions" """,
             """DELETE FROM maintenance."FunctionalPositionRevisions" WHERE false""",
             // Include referencing table so FK preflight cannot mask the header's TRUNCATE trigger.
-            """TRUNCATE maintenance."FunctionalPositions",maintenance."FunctionalPositionRevisions" """,
-            """TRUNCATE maintenance."FunctionalPositionRevisions" """
+            """TRUNCATE maintenance."FunctionalPositions",maintenance."FunctionalPositionRevisions",maintenance."AssetInstallations" """,
+            """TRUNCATE maintenance."FunctionalPositionRevisions",maintenance."AssetInstallations" """
         })
         {
             await using var command = new NpgsqlCommand(sql, connection);

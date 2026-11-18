@@ -56,7 +56,7 @@ public sealed class FunctionalPositionMigrationTests(IdentityDatabaseFixture dat
         var before = await ExistingState(connectionString);
         var oldHistory = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
         var identityHistory = (await identity.Database.GetAppliedMigrationsAsync()).ToArray();
-        await context.Database.MigrateAsync();
+        await context.GetService<IMigrator>().MigrateAsync(PositionTestStore.Migration);
         Assert.Equal(before, await ExistingState(connectionString));
         await using (var footprint = new NpgsqlConnection(connectionString))
         {
@@ -76,8 +76,8 @@ public sealed class FunctionalPositionMigrationTests(IdentityDatabaseFixture dat
         Assert.Equal(identityHistory, await identity.Database.GetAppliedMigrationsAsync());
         Assert.Empty(await context.FunctionalPositions.ToArrayAsync());
         Assert.Empty(await context.FunctionalPositionRevisions.ToArrayAsync());
-        await context.Database.MigrateAsync();
-        var script = context.GetService<IMigrator>().GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent);
+        await context.GetService<IMigrator>().MigrateAsync(PositionTestStore.Migration);
+        var script = context.GetService<IMigrator>().GenerateScript(toMigration: PositionTestStore.Migration, options: MigrationsSqlGenerationOptions.Idempotent);
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await HistoryTestSupport.ExecuteAsync(connection, script);
@@ -118,7 +118,7 @@ public sealed class FunctionalPositionMigrationTests(IdentityDatabaseFixture dat
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await HistoryTestSupport.ExecuteAsync(connection, $"ALTER DEFAULT PRIVILEGES {scopeSql} GRANT {privilege} TO {grantee}");
-        var error = await Assert.ThrowsAsync<PostgresException>(() => context.Database.MigrateAsync());
+        var error = await Assert.ThrowsAsync<PostgresException>(() => context.GetService<IMigrator>().MigrateAsync(PositionTestStore.Migration));
         Assert.Equal("42501", error.SqlState);
         Assert.Equal("Unexpected functional position privileges; operator review required.", error.MessageText);
         await using var command = new NpgsqlCommand("""
@@ -136,7 +136,7 @@ public sealed class FunctionalPositionMigrationTests(IdentityDatabaseFixture dat
         Assert.Equal(4, (await context.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(before, await ExistingState(connectionString));
         await HistoryTestSupport.ExecuteAsync(connection, $"ALTER DEFAULT PRIVILEGES {scopeSql} REVOKE {privilege} FROM {grantee}");
-        await context.Database.MigrateAsync();
+        await context.GetService<IMigrator>().MigrateAsync(PositionTestStore.Migration);
         Assert.Equal(5, (await context.Database.GetAppliedMigrationsAsync()).Count());
     }
 
