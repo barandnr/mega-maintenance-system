@@ -85,6 +85,11 @@ internal static class HistoryTestEnvironment
         await command.ExecuteNonQueryAsync();
         command.CommandText = "SELECT NOT pg_has_role('mega_history_runtime','mega_asset_installation_writer','MEMBER')";
         Assert.Equal(true, await command.ExecuteScalarAsync());
+        var recordPreparation = await File.ReadAllTextAsync(Path.Combine(repository, "ops", "postgresql", "prepare-record-audit-role.sql"));
+        command.CommandText = recordPreparation.Replace(":\"migration_role\"", "\"mega_tests\"", StringComparison.Ordinal);
+        await command.ExecuteNonQueryAsync();
+        command.CommandText = "SELECT NOT pg_has_role('mega_history_runtime','mega_record_audit_writer','MEMBER')";
+        Assert.Equal(true, await command.ExecuteScalarAsync());
         command.CommandText = "SELECT NOT pg_has_role('mega_history_runtime','mega_location_history_writer','MEMBER')";
         Assert.Equal(true, await command.ExecuteScalarAsync());
         using var identifiers = new NpgsqlCommandBuilder();

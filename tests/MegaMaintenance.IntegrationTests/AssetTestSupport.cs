@@ -27,7 +27,7 @@ internal sealed class AssetTestStore : IAsyncDisposable
     {
         var store = new AssetTestStore(isolated ? await HistoryTestSupport.CreateDatabaseAsync(validatedConnection) : validatedConnection);
         await using var scope = store.Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().Database.MigrateAsync();
+        await RecordAuditTestStore.ThroughB26Async(scope.ServiceProvider.GetRequiredService<MaintenanceContext>());
         return store;
     }
 

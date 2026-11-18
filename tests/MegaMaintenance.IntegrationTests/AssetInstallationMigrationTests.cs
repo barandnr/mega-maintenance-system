@@ -55,7 +55,7 @@ public sealed class AssetInstallationMigrationTests(IdentityDatabaseFixture data
         var oldMigrations = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
         var identityMigrations = (await identity.Database.GetAppliedMigrationsAsync()).ToArray();
         Assert.Equal(5, oldMigrations.Length);
-        await context.Database.MigrateAsync();
+        await RecordAuditTestStore.ThroughB26Async(context);
         Assert.Equal(before, await ExistingStateAsync(positions.ConnectionString));
         Assert.Equal(oldMigrations.Append(InstallationTestStore.Migration), await context.Database.GetAppliedMigrationsAsync());
         Assert.Equal(identityMigrations, await identity.Database.GetAppliedMigrationsAsync());
@@ -78,8 +78,8 @@ public sealed class AssetInstallationMigrationTests(IdentityDatabaseFixture data
                 AND tgname='functional_position_aa_installation_transaction' AND NOT tgisinternal
             """;
         Assert.Equal(1L, await footprint.ExecuteScalarAsync());
-        await context.Database.MigrateAsync();
-        var script = context.GetService<IMigrator>().GenerateScript(options: MigrationsSqlGenerationOptions.Idempotent);
+        await RecordAuditTestStore.ThroughB26Async(context);
+        var script = context.GetService<IMigrator>().GenerateScript(toMigration: InstallationTestStore.Migration, options: MigrationsSqlGenerationOptions.Idempotent);
         await HistoryTestSupport.ExecuteAsync(connection, script);
         await HistoryTestSupport.ExecuteAsync(connection, script);
         Assert.Equal(before, await ExistingStateAsync(positions.ConnectionString));
@@ -101,7 +101,7 @@ public sealed class AssetInstallationMigrationTests(IdentityDatabaseFixture data
         var before = await ExistingStateAsync(positions.ConnectionString);
         await using var connection = await positions.OpenAsync();
         await HistoryTestSupport.ExecuteAsync(connection, $"ALTER DEFAULT PRIVILEGES {scopeSql} GRANT {privilege} TO {grantee}");
-        var error = await Assert.ThrowsAsync<PostgresException>(() => context.Database.MigrateAsync());
+        var error = await Assert.ThrowsAsync<PostgresException>(() => RecordAuditTestStore.ThroughB26Async(context));
         Assert.Equal("42501", error.SqlState);
         Assert.Equal("Unexpected installation privileges; operator review required.", error.MessageText);
         Assert.Equal(before, await ExistingStateAsync(positions.ConnectionString));
@@ -114,7 +114,7 @@ public sealed class AssetInstallationMigrationTests(IdentityDatabaseFixture data
             """, connection);
         Assert.Equal(true, await check.ExecuteScalarAsync());
         await HistoryTestSupport.ExecuteAsync(connection, $"ALTER DEFAULT PRIVILEGES {scopeSql} REVOKE {privilege} FROM {grantee}");
-        await context.Database.MigrateAsync();
+        await RecordAuditTestStore.ThroughB26Async(context);
         Assert.Equal(6, (await context.Database.GetAppliedMigrationsAsync()).Count());
     }
 

@@ -9,6 +9,8 @@ namespace MegaMaintenance.Infrastructure.Persistence;
 
 public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> options) : DbContext(options)
 {
+    public DbSet<RecordResponsibility> RecordResponsibilities => Set<RecordResponsibility>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<PhysicalAsset> PhysicalAssets => Set<PhysicalAsset>();
     public DbSet<AssetInstallation> AssetInstallations => Set<AssetInstallation>();
     public DbSet<FunctionalPosition> FunctionalPositions => Set<FunctionalPosition>();
@@ -23,6 +25,8 @@ public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> opti
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("maintenance");
+        modelBuilder.ApplyConfiguration(new RecordResponsibilityConfiguration());
+        modelBuilder.ApplyConfiguration(new AuditEventConfiguration());
         modelBuilder.ApplyConfiguration(new PhysicalAssetConfiguration());
         modelBuilder.ApplyConfiguration(new AssetInstallationConfiguration());
         modelBuilder.ApplyConfiguration(new FunctionalPositionConfiguration());

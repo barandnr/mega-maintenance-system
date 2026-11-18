@@ -27,7 +27,7 @@ internal sealed class LocationTestStore : IAsyncDisposable
         var store = new LocationTestStore(connectionString);
         await using var scope = store.Factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
-        await context.Database.MigrateAsync();
+        await RecordAuditTestStore.ThroughB26Async(context);
         context.Terminals.AddRange(
             Terminal.Create(store.TerminalId, "Synthetic location test terminal", TimeProvider.System),
             Terminal.Create(store.OtherTerminalId, "Synthetic isolated terminal", TimeProvider.System));

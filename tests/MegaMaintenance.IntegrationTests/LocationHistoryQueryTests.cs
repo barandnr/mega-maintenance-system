@@ -36,7 +36,7 @@ public sealed class LocationHistoryQueryTests(IdentityDatabaseFixture database)
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
         }
-        await context.Database.MigrateAsync();
+        await RecordAuditTestStore.ThroughB26Async(context);
         context.ChangeTracker.Clear();
         Assert.Equal(terminal.DisplayName, (await context.Terminals.SingleAsync(row => row.Id == terminal.Id)).DisplayName);
         Assert.Equal(organization.DisplayName, (await context.Organizations.SingleAsync()).DisplayName);
@@ -63,7 +63,7 @@ public sealed class LocationHistoryQueryTests(IdentityDatabaseFixture database)
         Assert.All(rows, row => Assert.Equal(groups.Single(group => group.TerminalId == row.TerminalId).FirstRecordedAtUtc, row.RecordedAtUtc));
         Assert.Equal(2, await context.TerminalLocationHistoryHeads.CountAsync());
         var history = (await context.Database.GetAppliedMigrationsAsync()).ToArray();
-        await context.Database.MigrateAsync();
+        await RecordAuditTestStore.ThroughB26Async(context);
         Assert.Equal(history, await context.Database.GetAppliedMigrationsAsync());
         Assert.Equal(2, await context.LocationRevisions.CountAsync());
     }

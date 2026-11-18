@@ -1,0 +1,99 @@
+using MegaMaintenance.Application.Identity;
+using MegaMaintenance.Application.Records;
+using MegaMaintenance.Domain.Organizations;
+using MegaMaintenance.Infrastructure.Identity;
+using MegaMaintenance.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace MegaMaintenance.IntegrationTests;
+
+internal sealed class RecordAuditTestStore(InstallationTestStore installations) : IAsyncDisposable
+{
+    internal const string Migration = "20261118063039_AddRecordResponsibilityAudit";
+    internal const string Writer = "mega_record_audit_writer";
+    internal InstallationTestStore Installations { get; } = installations;
+    internal AuthApiFactory Factory => Installations.Positions.Factory;
+    internal string ConnectionString => Installations.ConnectionString;
+    internal SessionGrant Session { get; private set; } = null!;
+    internal Guid OrganizationId { get; } = Guid.NewGuid();
+    internal Guid PositionId { get; private set; }
+    internal Guid InstallationId { get; private set; }
+
+    internal static async Task<RecordAuditTestStore> CreateAsync(string validatedConnection, bool migrate = true)
+    {
+        var store = new RecordAuditTestStore(await InstallationTestStore.CreateAsync(validatedConnection, isolated: true));
+        store.PositionId = await store.Installations.Positions.InsertAsync();
+        store.InstallationId = await store.Installations.InstallAsync(position: store.PositionId);
+        await using var scope = store.Factory.Services.CreateAsyncScope();
+        var identity = scope.ServiceProvider.GetRequiredService<IdentityStorageContext>();
+        await identity.Database.MigrateAsync();
+        var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
+        maintenance.Organizations.Add(Organization.Create(store.OrganizationId, "Synthetic legacy organization", TimeProvider.System));
+        await maintenance.SaveChangesAsync();
+        var user = await SessionTestAccounts.CreateAsync(store.Factory.Services);
+        store.Session = (await scope.ServiceProvider.GetRequiredService<IAuthenticationSessions>()
+            .LoginAsync(user.UserName, SessionTestAccounts.Password))!;
+        Assert.NotNull(store.Session);
+        if (migrate)
+        {
+            await maintenance.Database.MigrateAsync();
+            // Do not let missing schema USAGE mask the evidence table/function ACL assertions.
+            await maintenance.Database.ExecuteSqlRawAsync("GRANT USAGE ON SCHEMA maintenance TO mega_history_runtime");
+        }
+        return store;
+    }
+
+    internal Task<NpgsqlConnection> OpenAsync(bool runtime = false) => Installations.OpenAsync(runtime);
+
+    internal async Task<Guid> BeginActorAsync(NpgsqlConnection connection, SessionGrant? session = null)
+    {
+        var grant = session ?? Session;
+        await using var command = new NpgsqlCommand("SELECT maintenance.record_audit_begin_actor(@account,@session)", connection);
+        command.Parameters.AddWithValue("account", grant.User.Id);
+        command.Parameters.AddWithValue("session", grant.SessionId);
+        return Assert.IsType<Guid>(await command.ExecuteScalarAsync());
+    }
+
+    internal static NpgsqlCommand InsertTerminal(NpgsqlConnection connection, Guid id) => new($"""
+        INSERT INTO maintenance."Terminals"("Id","DisplayName","CreatedAtUtc")
+        VALUES('{id}','Synthetic provenance terminal',clock_timestamp())
+        """, connection);
+
+    internal async Task<RecordResponsibility[]> ResponsibilitiesAsync()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().RecordResponsibilities.AsNoTracking().ToArrayAsync();
+    }
+
+    internal async Task<AuditEvent[]> AuditsAsync()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().AuditEvents.AsNoTracking().ToArrayAsync();
+    }
+
+    internal async Task<bool> TerminalExistsAsync(Guid id)
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().Terminals.AnyAsync(row => row.Id == id);
+    }
+
+    internal async Task MigrateAsync()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().Database.MigrateAsync();
+    }
+
+    internal static Task ThroughB26Async(MaintenanceContext context) =>
+        context.GetService<IMigrator>().MigrateAsync(InstallationTestStore.Migration);
+
+    internal sealed class ServerActor(SessionGrant? session) : IRecordActorContext
+    {
+        public RecordActorSession? Current => session is null ? null : new(session.User.Id, session.SessionId);
+    }
+
+    public ValueTask DisposeAsync() => Installations.DisposeAsync();
+}
