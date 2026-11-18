@@ -32,3 +32,16 @@ A2 işlemleri hesap satırında sıralanır: logout-all commit'inden önce sıra
 İlk yönetici/aktivasyon prosedürü bilinmediği için gerçek hesap açma yolu yoktur. MFA/kurtarma A3 ertelendi; gerçek terminal yetkileri B2/C1, frontend login D1 olarak açıktır. B1.1 yalnız teknik karar altyapısıdır; P/IP/IR kataloglarını onaylamaz. Session geçmişi saklama süresi seçilmedi; temizlik görevi yoktur.
 
 B2.1 yalnız iki bağımsız kimliği saklar; B2.3 bu kimlikleri değiştirmeden terminale ait Locations tablosunu ekler. B1.1'in tek OrganizationId + TerminalId bağlamı, fiziksel sahiplik ile çoklu kuruluş görünürlüğünü henüz açıkça ayıramaz. Gerçek kaynak adaptörü açılmadan önce ayrı sözleşme/sorgu güvenliği tasarımı ve C1 onayı gerekir; B2.3.1 bu motoru değiştirmez ve sahte OrganizationId eklemez. B2.2 kuruluş ilişkileri ertelendi. B2.3.1 geçmiş altyapısını ekledi; gerçek rename/reparent kullanım senaryosu, güvenilir aktör iletimi ve tarihsel erişim C1 onayı bekler. B2.4 yalnız cihaz kimliğini ekler; terminal aidiyeti, AssetPlacement, metadata düzeltmesi, yazılım tabloları ve gerçek erişim sonraki ayrı onaylı görevlere aittir.
+
+## 18 Kasım 2026 — B2.7/C1 tasarım aşaması
+
+[AUTHORIZATION_C1_DESIGN](AUTHORIZATION_C1_DESIGN.md) design-only Draft incelemesidir. Yukarıdaki aşama tablosunun önceki durumu korunur; bu ek runtime onayı veya production erişimi değildir. C1'in yeni tasarım kapsamı kaynak/işlem yetkilendirmesi, dar kapsam yönetimi ve bunların zorunlu iptal/audit entegrasyonudur. Eski C2 satırı iptal yarışlarını C1 erişimi açıldıktan sonraya erteleme gerekçesi olarak kullanılamaz. Retention, operator bootstrap, MFA ve production işletimi ayrıca açık kalır.
+
+| Sıra | Sonuç | Kabul kapısı |
+| --- | --- | --- |
+| B2.7-A/B | Typed RecordResponsibilities + AuditEvents, gerçek actor, legacy unknown ayrımı ve atomik provenance | Ayrı onaylı migration/ACL planı, Identity A2 önkoşulu, FK/rollback/legacy testleri |
+| C1-A | OrganizationTerminalAssociation, AccountOrganizationMembership, AccountTerminalGrant, AccountPermissionGrant; static role/permission katalogları | Tek tam yetki yolu, sınırlı devir, kaynak zinciri ve bütünlük testleri |
+| C1-B/C | Aynı B1.1 motorunda typed hedef/kapsam, authorized query, ortak UOW ve canlı iptal | IDOR/count/projection, iki gerçek PostgreSQL commit sırası ve API ret eşlemesi |
+| C1-D/E | Minimum current inventory, açık historical snapshot, dar yönetim; ardından komut başına izinli yazmalar | Tasarımın 56 gelecek kabul senaryosu ve bütün mevcut regresyon kapıları |
+
+Altı yeni tablo yalnız öneridir; bu PR'da entity, migration, SQL, endpoint, seed veya frontend değişmez. Customer tek kuruluş/tek current terminal, personel somut terminal atamaları, tarihsel özel kayıtların özgün bağlamı ve müşteri iç veri yasağı tasarımda açıklanır. Provider/Supplier, fiziksel owner alanları ve cross-terminal transfer bu plana eklenmez. Gelecekteki Identity-first migration bağımlılığı iki ayrı history'yi birleştirmez; geçmiş migration'lar düzenlenmez. Katalog/adaptör yalnız bütün kaynak, sorgu, iptal ve audit bağımlılıkları tamamlandıktan sonra açılabilir.
