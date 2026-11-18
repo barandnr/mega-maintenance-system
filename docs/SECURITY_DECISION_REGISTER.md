@@ -58,3 +58,20 @@ veya hesap ataması eklemez. Ayrıntılı teknik seçenekler
 PR #14 görevi Identity/PostgreSQL + aynı HTTPS origin cookie mimarisini, UserSessions şemasını, 30 dk idle/8 saat mutlak süreyi, çoklu cihazı, mevcut/tüm oturum iptalini, beş deneme/15 dk lockout ve 30 login/dakika/IP politikasını açıkça onayladı. A1 kapsamının ardından bu konular artık yalnız öneri değildir. Uygulama ve gerçek test kanıtı [AUTH_SESSION_A2.md](AUTH_SESSION_A2.md), ayrıntılı zincir [mimaride](AUTHENTICATION_ARCHITECTURE.md) bulunur.
 
 AK-09/IK-09/Q-14 yalnız A2 alt kapsamı için karara bağlandı. İlk admin/aktivasyon, MFA yöntemi ve kurtarma, terminal/işlem izinleri, üretim OS/ağ/proxy/TLS ve anahtar işletimi hâlâ açıktır. MFA etkin hesaplara parola ile tam session verilmemesi uygulandı. Logout-all/login tutarlılığı hesap satırı kilidiyle test edildi: iptal commit'inden önce sıralanan login iptal, sonraki yeni login geçerlidir. Bu kural iş yazması/izin kaldırma yarışını kapatmaz. Session geçmişi saklama/temizleme süresi seçilmedi. Diğer AK/IK/PA/SV/KD kararları değişmez.
+
+## 18 Kasım 2026 — B2.7/C1 tasarım kararları
+
+Bu görev DA-01/DA-02'yi kesin temel kabul eder: bir terminal birden fazla müşteri kuruluşuyla ilişkili olabilir, ilişki kullanıcı hakkı değildir, ayrılık current erişimi kapatır ve eski private kayıt yeni firmaya taşınmaz. Provider/Supplier entity, rol, izin, portal ve ownership modeli bu görevde açıkça kapsam dışıdır. Önceki sağlayıcı soruları tarihsel kayıt olarak korunur; C1 için açık bir provider uygulama bağımlılığı oluşturmaz.
+
+Yeni numaralı sicilin her kararına ait **Decision / Rationale / Security impact / Future impact**, [B2.7/C1 tasarımı bölüm 23'te](AUTHORIZATION_C1_DESIGN.md#23-explicit-decisions) tek yerde tutulur. DA-C1-01–10 kullanıcı talimatıyla kesin sınırlar; DA-C1-11–28 bu Draft'ın güvenli teknik seçimleridir. Tasarım onayı ve sonraki runtime/migration uygulama onayı ayrı kapılardır.
+
+| Kararlar | Bu aşamadaki sonuç / önceki kayıtla ilişki |
+| --- | --- |
+| DA-C1-01–05 | Açık account-terminal scope, ownership'ten bağımsız current Installation, özgün historical bağlam; AK-06/07, IK-04/07, KD-02/03/08 ve PA-02/04 kapsamına teknik cevap |
+| DA-C1-06–10 | Provider dışarıda, Customer internal ret, default deny, server kararı ve canlı revoke; AK-05, IK-08 ve SV sağlayıcı taslaklarının bu görev sınırı |
+| DA-C1-11–14 | Tek kuruluş/current terminal, tek etkin rol, static policy ve kaynak bağlı sınırlı devir; AK-03/04, IK-06 için ilk C1 sözleşmesi |
+| DA-C1-15–20 | Sınırlı historical physical snapshot, immutable private bağlam, tek motor, 404/403, query filtresi ve atomik revoke yarışı; PA/KD ve eski C2 uygulama bağımlılıkları |
+| DA-C1-21–24 | Gerçek actor/legacy unknown, atomik audit, otomatik Admin override yok ve minimum projection; IK-10/11, AK-08 ve PA alan sınırları |
+| DA-C1-25–28 | Bilinmeyen current scope ret, MFA/cache/provider genişletmesi yok, altı tablo/typed FK planı ve ayrı zaman kavramları |
+
+Bu ek eski açık kararları topluca onaylanmış saymaz. İlk operator/admin hesabının teslimi, activation, gerçek servis/bakım doğrulama prosedürü, audit retention/işletimi, MFA ve production ortamı açık kalır. Verification türü ve revision yetkisi bilinmeden genel Verified iş akışı kapalıdır. Mevcut B1.1 Historical + SharedPhysical reddi bugün sürer; önerilen typed association/window yolu ancak ileride aynı motorun açık ve testli genişletmesiyle çalışabilir. IR-04/05 eski rol anlamları değiştirilmez; yeni IT/OT kodu tasarımda ayrı tanımlanır.
