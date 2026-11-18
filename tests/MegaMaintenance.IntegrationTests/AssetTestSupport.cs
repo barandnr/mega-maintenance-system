@@ -20,7 +20,7 @@ internal sealed class AssetTestStore : IAsyncDisposable
     private AssetTestStore(string connectionString)
     {
         ConnectionString = connectionString;
-        Factory = new AuthApiFactory(connectionString);
+        Factory = new AuthApiFactory(connectionString, bootstrap: true);
     }
 
     internal static async Task<AssetTestStore> CreateAsync(string validatedConnection, bool isolated = false)

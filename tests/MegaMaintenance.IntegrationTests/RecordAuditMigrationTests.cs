@@ -33,7 +33,7 @@ public sealed class RecordAuditMigrationTests(IdentityDatabaseFixture database)
     public async Task IdentityA2IsRequiredAndExistingB26FunctionsDataAndMigrationHistoriesSurviveUpgradeAndIdempotentScript()
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using (var factory = new AuthApiFactory(connectionString))
+        await using (var factory = new AuthApiFactory(connectionString, bootstrap: true))
         {
             await using var scope = factory.Services.CreateAsyncScope();
             var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
@@ -44,7 +44,7 @@ public sealed class RecordAuditMigrationTests(IdentityDatabaseFixture database)
             Assert.Equal(6, (await context.Database.GetAppliedMigrationsAsync()).Count());
             await scope.ServiceProvider.GetRequiredService<IdentityStorageContext>().Database.MigrateAsync();
             await context.Database.MigrateAsync();
-            Assert.Equal(7, (await context.Database.GetAppliedMigrationsAsync()).Count());
+            Assert.Equal(8, (await context.Database.GetAppliedMigrationsAsync()).Count());
         }
         await using var store = await RecordAuditTestStore.CreateAsync(database.ConnectionString, migrate: false);
         await using var connection = await store.OpenAsync();
@@ -61,13 +61,13 @@ public sealed class RecordAuditMigrationTests(IdentityDatabaseFixture database)
         Assert.Equal(oldInstallations.Select(row => (row.Id, row.AssetId, row.TerminalId, row.InstallationNumber, row.OpenedRecordedAtUtc)),
             current.Select(row => (row.Id, row.AssetId, row.TerminalId, row.InstallationNumber, row.OpenedRecordedAtUtc)));
         var ids = (await store.ResponsibilitiesAsync()).Select(row => row.Id).Order().ToArray();
-        var script = maintenance.GetService<IMigrator>().GenerateScript(toMigration: RecordAuditTestStore.Migration,
+        var script = maintenance.GetService<IMigrator>().GenerateScript(toMigration: RecordAuditTestStore.RuntimeMigration,
             options: MigrationsSqlGenerationOptions.Idempotent);
         await HistoryTestSupport.ExecuteAsync(connection, script);
         await HistoryTestSupport.ExecuteAsync(connection, script);
         Assert.Equal(ids, (await store.ResponsibilitiesAsync()).Select(row => row.Id).Order());
         Assert.Equal(functions, await OldFunctionsAsync(connection));
-        Assert.Equal(7, (await maintenance.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(8, (await maintenance.Database.GetAppliedMigrationsAsync()).Count());
     }
 
     [Fact]

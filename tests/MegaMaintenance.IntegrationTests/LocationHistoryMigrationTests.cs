@@ -20,7 +20,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
     public async Task BaselineLockAndTriggerInstallationLeaveNoUnrecordedConcurrentWriteWindow()
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await maintenance.GetService<IMigrator>().MigrateAsync("20261116132335_AddTerminalLocations");
@@ -105,7 +105,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
     public async Task MigrationRejectsAnUnpreparedPrincipalWithoutCreatingPartialHistory()
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await maintenance.GetService<IMigrator>().MigrateAsync("20261116132335_AddTerminalLocations");
@@ -161,7 +161,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
     public async Task UnsafeDefaultPrivilegesFailTheMigrationAndRollBackItsEntireSchema(string privilege)
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await context.GetService<IMigrator>().MigrateAsync("20261116132335_AddTerminalLocations");

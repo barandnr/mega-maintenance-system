@@ -14,6 +14,7 @@ namespace MegaMaintenance.IntegrationTests;
 internal sealed class RecordAuditTestStore(InstallationTestStore installations) : IAsyncDisposable
 {
     internal const string Migration = "20261118063039_AddRecordResponsibilityAudit";
+    internal const string RuntimeMigration = "20261118110508_SeparateRecordAuditRuntime";
     internal const string Writer = "mega_record_audit_writer";
     internal InstallationTestStore Installations { get; } = installations;
     internal AuthApiFactory Factory => Installations.Positions.Factory;
@@ -31,6 +32,7 @@ internal sealed class RecordAuditTestStore(InstallationTestStore installations) 
         await using var scope = store.Factory.Services.CreateAsyncScope();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityStorageContext>();
         await identity.Database.MigrateAsync();
+        await HistoryTestEnvironment.GrantApiIdentityAsync(store.ConnectionString);
         var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         maintenance.Organizations.Add(Organization.Create(store.OrganizationId, "Synthetic legacy organization", TimeProvider.System));
         await maintenance.SaveChangesAsync();
@@ -48,6 +50,20 @@ internal sealed class RecordAuditTestStore(InstallationTestStore installations) 
     }
 
     internal Task<NpgsqlConnection> OpenAsync(bool runtime = false) => Installations.OpenAsync(runtime);
+
+    internal async Task<NpgsqlConnection> OpenApiRuntimeAsync()
+    {
+        var connection = new NpgsqlConnection(HistoryTestEnvironment.ApiRuntimeConnection(ConnectionString));
+        await connection.OpenAsync();
+        return connection;
+    }
+
+    internal async Task GrantSyntheticApiMutationAsync()
+    {
+        await using var connection = await OpenAsync();
+        // Only the existing test-assembly endpoint uses this grant. No production business DML is opened.
+        await HistoryTestSupport.ExecuteAsync(connection, "GRANT INSERT ON maintenance.\"Terminals\" TO mega_app_runtime");
+    }
 
     internal async Task<Guid> BeginActorAsync(NpgsqlConnection connection, SessionGrant? session = null)
     {

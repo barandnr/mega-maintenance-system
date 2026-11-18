@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MegaMaintenance.IntegrationTests;
@@ -29,6 +30,7 @@ public sealed class RecordAuditHttpTests(IdentityDatabaseFixture database)
     public async Task RealA2CookieSuppliesActorAndBodyCannotSupplyActorRoleTimeVerificationOrAuditPayload(string field)
     {
         await using var store = await RecordAuditTestStore.CreateAsync(database.ConnectionString);
+        await store.GrantSyntheticApiMutationAsync();
         // Test assembly only. Production Program still has exactly seven auth/health routes and no business access.
         await using var factory = new AuthApiFactory(store.ConnectionString).WithWebHostBuilder(builder =>
             builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, ProvenanceTestEndpoint>()));
@@ -104,10 +106,10 @@ public sealed class RecordAuditHttpTests(IdentityDatabaseFixture database)
             catch (JsonException) { return Results.BadRequest(); }
             if (body is null || string.IsNullOrWhiteSpace(body.Name)) return Results.BadRequest();
             var id = Guid.NewGuid();
-            await unit.ExecuteAsync(_ =>
+            await unit.ExecuteAsync(async _ =>
             {
+                await RecordAuditRuntimeTests.AssertApiRoleAsync((Npgsql.NpgsqlConnection)context.Database.GetDbConnection());
                 context.Terminals.Add(Terminal.Create(id, body.Name, TimeProvider.System));
-                return Task.CompletedTask;
             });
             return Results.Ok(id);
         }

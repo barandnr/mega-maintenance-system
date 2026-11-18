@@ -21,7 +21,7 @@ internal sealed class PositionTestStore : IAsyncDisposable
     private PositionTestStore(string connectionString)
     {
         ConnectionString = connectionString;
-        Factory = new AuthApiFactory(connectionString);
+        Factory = new AuthApiFactory(connectionString, bootstrap: true);
     }
 
     internal static async Task<PositionTestStore> CreateAsync(string validatedConnection, bool isolated = false, string? migration = null)

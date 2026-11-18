@@ -19,7 +19,7 @@ public sealed class LocationHistoryQueryTests(IdentityDatabaseFixture database)
     public async Task BaselineObservesExistingStateWithoutInventingItsPriorTimeOrActor()
     {
         var connection = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connection);
+        await using var factory = new AuthApiFactory(connection, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await context.GetService<IMigrator>().MigrateAsync("20261116132335_AddTerminalLocations");

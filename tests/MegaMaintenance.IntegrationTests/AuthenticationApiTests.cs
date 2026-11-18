@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -261,6 +262,10 @@ internal sealed class ApiBrowser : IDisposable
     internal ApiBrowser(WebApplicationFactory<Program> factory, string origin = "https://localhost")
     {
         Origin = new Uri(origin);
+        var configured = factory.Services.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()
+            .GetConnectionString("PostgreSql");
+        if (!string.IsNullOrEmpty(configured))
+            Assert.NotEqual("mega_tests", new Npgsql.NpgsqlConnectionStringBuilder(configured).Username);
         Client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = Origin, HandleCookies = false, AllowAutoRedirect = false });
     }
     internal async Task<HttpResponseMessage> Send(HttpMethod method, string path, string? token = null, HttpContent? content = null)

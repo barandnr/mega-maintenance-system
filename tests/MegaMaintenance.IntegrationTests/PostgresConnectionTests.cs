@@ -26,7 +26,7 @@ public sealed class PostgresConnectionTests
             Assert.Equal(1, await command.ExecuteScalarAsync(CancellationToken.None));
         }
 
-        await using var factory = new HealthApiFactory(connectionString);
+        await using var factory = new HealthApiFactory(HistoryTestEnvironment.ApiRuntimeConnection(connectionString!));
         using var client = factory.CreateClient();
         using var response = await client.GetAsync("/api/health/ready", CancellationToken.None);
 

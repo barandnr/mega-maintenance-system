@@ -31,6 +31,7 @@ public sealed class IdentityDatabaseFixture : IAsyncLifetime
         await using var provider = BuildProvider();
         await using var scope = provider.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<IdentityStorageContext>().Database.MigrateAsync();
+        await HistoryTestEnvironment.GrantApiIdentityAsync(ConnectionString);
     }
 
     internal ServiceProvider BuildProvider(IInterceptor? interceptor = null, TimeProvider? time = null)

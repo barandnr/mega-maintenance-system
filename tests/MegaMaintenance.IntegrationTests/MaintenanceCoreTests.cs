@@ -41,8 +41,9 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
     {
         // Separate empty databases prove both orders without dropping tables or modifying existing data.
         var connectionString = await CreateIsolatedDatabase();
-        await using var factory = new AuthApiFactory(connectionString);
-        using var client = factory.CreateClient();
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
+        await using var api = new AuthApiFactory(connectionString);
+        using var client = api.CreateClient();
         using var health = await client.GetAsync("/api/health");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
         Assert.Empty(await QueryStrings(connectionString,
@@ -61,7 +62,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
         Assert.False(identity.Database.HasPendingModelChanges());
         Assert.False(maintenance.Database.HasPendingModelChanges());
         Assert.Empty(await identity.Database.GetPendingMigrationsAsync());
-        Assert.Equal([RecordAuditTestStore.Migration], await maintenance.Database.GetPendingMigrationsAsync());
+        Assert.Equal([RecordAuditTestStore.Migration, RecordAuditTestStore.RuntimeMigration], await maintenance.Database.GetPendingMigrationsAsync());
 
         var tables = await QueryStrings(connectionString,
             "SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public', 'maintenance') ORDER BY 1");
@@ -106,7 +107,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
     public async Task LocationUpgradePreservesExistingCoreDataIdentitySchemaAndMigrationHistory()
     {
         var connectionString = await CreateIsolatedDatabase();
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityStorageContext>();
@@ -161,7 +162,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
             Assert.Equal("timestamp with time zone", entity.FindProperty("CreatedAtUtc")!.GetColumnType());
         });
         var migrations = context.GetService<IMigrationsAssembly>();
-        Assert.Equal(MaintenanceMigrations.Append(RecordAuditTestStore.Migration), migrations.Migrations.Keys);
+        Assert.Equal(MaintenanceMigrations.Append(RecordAuditTestStore.Migration).Append(RecordAuditTestStore.RuntimeMigration), migrations.Migrations.Keys);
         var migration = migrations.CreateMigration(migrations.Migrations[MaintenanceMigrations[0]], context.Database.ProviderName!);
         Assert.Equal("maintenance", Assert.Single(migration.UpOperations.OfType<EnsureSchemaOperation>()).Name);
         Assert.Equal(3, migration.UpOperations.Count);
@@ -188,7 +189,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
     [InlineData("\u200B")]
     public async Task DuplicateUnicodeNamesAndIndependentIdsRoundTripWithoutCreatingAccountsOrPermissions(string name)
     {
-        await using var factory = new AuthApiFactory(database.ConnectionString);
+        await using var factory = new AuthApiFactory(database.ConnectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await RecordAuditTestStore.ThroughB26Async(context);
@@ -230,7 +231,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
     public async Task NamesHaveNoImplicitMaximumLength()
     {
         var name = new string('Ş', 10000);
-        await using var factory = new AuthApiFactory(database.ConnectionString);
+        await using var factory = new AuthApiFactory(database.ConnectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await RecordAuditTestStore.ThroughB26Async(context);
@@ -287,7 +288,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
 
     private async Task InsertDirectly(bool terminal, object id, object name, object createdAt)
     {
-        await using var factory = new AuthApiFactory(database.ConnectionString);
+        await using var factory = new AuthApiFactory(database.ConnectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         await RecordAuditTestStore.ThroughB26Async(scope.ServiceProvider.GetRequiredService<MaintenanceContext>());
         await using var connection = new NpgsqlConnection(database.ConnectionString);

@@ -12,6 +12,7 @@ internal static class HistoryTestEnvironment
 {
     private static readonly string[] LocalHosts = ["localhost", "127.0.0.1", "::1"];
     internal const string RuntimeRole = "mega_history_runtime";
+    internal const string ApiRuntimeRole = "mega_app_runtime";
     internal const string WriterRole = "mega_location_history_writer";
     internal static string AdminConnectionString { get; private set; } = "";
 
@@ -39,6 +40,9 @@ internal static class HistoryTestEnvironment
                 END IF;
                 IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='mega_history_runtime') THEN
                     CREATE ROLE mega_history_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+                END IF;
+                IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='mega_app_runtime') THEN
+                    CREATE ROLE mega_app_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
                 END IF;
                 IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('mega_tests','mega_history_runtime')
                     AND (rolsuper OR rolcreaterole OR rolreplication OR rolbypassrls))
@@ -86,7 +90,10 @@ internal static class HistoryTestEnvironment
         command.CommandText = "SELECT NOT pg_has_role('mega_history_runtime','mega_asset_installation_writer','MEMBER')";
         Assert.Equal(true, await command.ExecuteScalarAsync());
         var recordPreparation = await File.ReadAllTextAsync(Path.Combine(repository, "ops", "postgresql", "prepare-record-audit-role.sql"));
-        command.CommandText = recordPreparation.Replace(":\"migration_role\"", "\"mega_tests\"", StringComparison.Ordinal);
+        command.CommandText = recordPreparation.Replace(":\"migration_role\"", "\"mega_tests\"", StringComparison.Ordinal)
+            .Replace(":'migration_role'", "'mega_tests'", StringComparison.Ordinal)
+            .Replace(":\"runtime_role\"", "\"mega_app_runtime\"", StringComparison.Ordinal)
+            .Replace(":'runtime_role'", "'mega_app_runtime'", StringComparison.Ordinal);
         await command.ExecuteNonQueryAsync();
         command.CommandText = "SELECT NOT pg_has_role('mega_history_runtime','mega_record_audit_writer','MEMBER')";
         Assert.Equal(true, await command.ExecuteScalarAsync());
@@ -101,4 +108,19 @@ internal static class HistoryTestEnvironment
 
     internal static string RuntimeConnection(string migrationConnection) =>
         new NpgsqlConnectionStringBuilder(migrationConnection) { Username = RuntimeRole, Password = null }.ConnectionString;
+
+    internal static string ApiRuntimeConnection(string migrationConnection) =>
+        new NpgsqlConnectionStringBuilder(migrationConnection) { Username = ApiRuntimeRole, Password = null }.ConnectionString;
+
+    internal static async Task GrantApiIdentityAsync(string migrationConnection)
+    {
+        await using var connection = new NpgsqlConnection(migrationConnection);
+        await connection.OpenAsync();
+        // A2's existing Identity operations. No schema, role assignment, migration history or evidence write access.
+        await HistoryTestSupport.ExecuteAsync(connection, """
+            GRANT USAGE ON SCHEMA public TO mega_app_runtime;
+            GRANT SELECT,INSERT,UPDATE ON public."AspNetUsers",public."UserSessions" TO mega_app_runtime;
+            GRANT SELECT ON public."AspNetRoles",public."AspNetUserRoles",public."AspNetUserClaims" TO mega_app_runtime;
+            """);
+    }
 }

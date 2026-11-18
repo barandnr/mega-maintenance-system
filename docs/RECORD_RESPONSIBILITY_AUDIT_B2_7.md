@@ -2,6 +2,11 @@
 
 18 Kasım 2026. Uygulama temeli: PR #22 merge commit'i `e0db90a9453f8f42605b97c928a3a2bf23a55d12`. GitHub merged durumu ve temiz `main = origin/main` doğrulandı; `feature/record-responsibility-audit-b2-7` bu main'den açıldı. [Onaylı tasarım](AUTHORIZATION_C1_DESIGN.md), özellikle 15, 17 ve 22. bölümler esas alındı. Tasarım belgesi değiştirilmedi.
 
+> P1 düzeltmesi: İlk teslimde gerçek HTTP factory migration hesabıyla çalışıyordu.
+> İlk test kanıtları gerçek API role separation kanıtı sayılmaz. Ayrı runtime
+> bağlantısı, yeni ACL migration'ı, legacy correlation incelemesi ve güncel
+> doğrulama için [P1 teknik raporuna](RECORD_AUDIT_ROLE_SEPARATION_P1.md) bakın.
+
 ## Amaç ve kapsam
 
 İki mantıksal yapı uygulanır: append-only **RecordResponsibilities** ve **AuditEvents**. Kayıt oluşturma sorumluluğu, fiziksel sahiplik, servis sorumluluğu ve authorization farklı kavramlardır. Actor bilgisi erişim hakkı üretmez. Mevcut domain entity'lerine owner/creator/verification alanı eklenmedi.

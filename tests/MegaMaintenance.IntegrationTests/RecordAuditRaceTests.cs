@@ -71,7 +71,9 @@ public sealed class RecordAuditRaceTests(IdentityDatabaseFixture database)
         var pid = await barrier.Started.Task.WaitAsync(TimeSpan.FromSeconds(15));
         if (mutationFirst)
         {
-            await InstallationProtocolProofTests.WaitForLockAsync(store.ConnectionString, pid);
+            // pg_stat_activity hides other roles' wait details from the migration login.
+            // Observe with the existing isolated test admin, never broaden runtime/migration privileges.
+            await InstallationProtocolProofTests.WaitForLockAsync(HistoryTestEnvironment.AdminConnectionString, pid);
             Assert.False(deactivation.IsCompleted);
             await transaction.CommitAsync();
         }
@@ -79,7 +81,7 @@ public sealed class RecordAuditRaceTests(IdentityDatabaseFixture database)
         {
             await barrier.Held.Task.WaitAsync(TimeSpan.FromSeconds(15));
             var waiting = store.BeginActorAsync(connection);
-            await InstallationProtocolProofTests.WaitForLockAsync(store.ConnectionString, connection.ProcessID);
+            await InstallationProtocolProofTests.WaitForLockAsync(HistoryTestEnvironment.AdminConnectionString, connection.ProcessID);
             barrier.Release.SetResult();
             Assert.Equal(AccountStorageError.None, await deactivation);
             var error = await Assert.ThrowsAsync<PostgresException>(() => waiting);

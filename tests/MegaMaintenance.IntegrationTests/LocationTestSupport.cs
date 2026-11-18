@@ -18,7 +18,7 @@ internal sealed class LocationTestStore : IAsyncDisposable
     private LocationTestStore(string connectionString)
     {
         ConnectionString = connectionString;
-        Factory = new AuthApiFactory(connectionString);
+        Factory = new AuthApiFactory(connectionString, bootstrap: true);
     }
 
     internal static async Task<LocationTestStore> CreateAsync(string connectionString)
