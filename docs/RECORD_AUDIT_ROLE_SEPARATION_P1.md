@@ -124,20 +124,29 @@ Tam backend ve frontend sonuçları bu raporun son doğrulama bölümündedir.
 
 İlk B2.7 migration'ının legacy audit INSERT'i
 `md5('B27-legacy-observation|' || current_database())::uuid` kullanır.
-Bu değer account/session/request kaynaklı değildir; fakat tasarım bölüm
-15.2'nin bağımsız **rastgele** ID beklentisini karşılamaz. Aynı DB'nin legacy
-gözlemleri aynı deterministik correlation değerini paylaşır. Önceki raporun
-genel bağımsız UUID ifadesi legacy için rastgelelik kanıtı sayılmamalıdır.
-Runtime actor başlangıcı ise `gen_random_uuid()` kullanır.
+İlk incelemede bu deterministik değerin tasarım bölüm 15.2'deki bağımsız
+**rastgele** ID beklentisinden ayrıldığı kaydedilmişti. Kullanıcının
+19 Kasım 2026 tarihli onayıyla açık konu
+[DA-B27-01 Legacy CorrelationId baseline](SECURITY_DECISION_REGISTER.md#da-b27-01-legacy-correlationid-baseline)
+kararına bağlandı; [tasarım bölüm 15.2](AUTHORIZATION_C1_DESIGN.md#152-audit-düzeyleri)
+runtime zorunluluğu ile legacy istisnasını ayrı tanımlar.
 
-Bu düzeltmede eski migration dosyasını değiştirmeme ve append-only geçmişi
-koruma sınırları nedeniyle eski correlation değerleri yeniden yazılmadı.
-Yeni corrective migration bir önceki migration'ın capture'ından sonra çalışır;
-boş DB kurulumu da eski capture kodunu yürütür. Dolayısıyla bu sınırlama fresh
-install için de devam eder; düzeltilmiş gibi raporlanmaz. İleride açıkça
-onaylanan baseline migration düzenlemesinde legacy capture için
-gen_random_uuid kullanılabilir. Veri kaybı, fake actor veya izin açığı üretmez;
-tasarım uyumu açısından açık bir inceleme maddesidir. PR Draft kalmalıdır.
+`OriginKind=LegacyObservation` kayıtlarıyla ilişkili legacy snapshot audit
+olaylarının mevcut correlation değeri tarihsel veri aktarım grubudur.
+Aynı veritabanındaki legacy kayıtların bunu paylaşması kabul edilir.
+Tekil HTTP isteği, kullanıcı oturumu, yetkilendirme kanıtı veya benzersiz
+işlem kimliği olarak kullanılamaz. Rastgelelik kanıtı sayılmaz. Runtime actor
+başlangıcı `gen_random_uuid()` kullanmaya devam eder; gerçek runtime
+işlemleri için bağımsız rastgele `CorrelationId` üretimi zorunludur.
+
+Karar yalnız B2.7 kurulumundaki sabit legacy snapshot'ı kapsar; boş DB kurulumu
+da aynı legacy capture kodunu yürütür. Eski migration dosyaları, append-only
+geçmiş ve mevcut legacy correlation değerleri değiştirilmedi veya yeniden
+üretilmedi; yeni migration oluşturulmadı. Gelecekteki audit ve yetkilendirme
+işlemleri bu istisnayı kullanamaz; sonradan oluşan runtime kayıtları legacy
+sayılamaz. Eski kayıtların actor, tarih veya doğrulama bilgileri uydurulmaz.
+Bu belgeleme C1 uygulaması, yeni endpoint/izin veya production deployment
+onayı değildir. PR Draft kalmalıdır.
 
 ## SonarCloud incelemesi ve düzeltmesi
 
@@ -336,12 +345,14 @@ C1 business izin/query/association/membership/grant testleri, MFA,
 production deployment/migration, production yük/retention/backup testleri
 çalıştırılmadı: kullanıcı bunları bu PR kapsamının dışında bıraktı.
 SonarCloud issue anotasyonu bulundu ve literal duplication kaynağı düzeltildi;
-yeni server analizi ayrıca doğrulanır. İlk legacy correlation
-uyumsuzluğu yukarıda açık bırakıldı. PostgreSQL 18.7, .NET SDK 10.0.404,
+yeni server analizi ayrıca doğrulanır. İlk legacy correlation konusu
+[19 Kasım 2026 tarihli DA-B27-01](SECURITY_DECISION_REGISTER.md#da-b27-01-legacy-correlationid-baseline)
+ile onaylı tarihsel aktarım grubu istisnası olarak karara bağlandı.
+PostgreSQL 18.7, .NET SDK 10.0.404,
 .NET/EF/Identity 10.0.15, Npgsql 10.0.3 sürümleri korunur; yeni paket yoktur.
 
-Sonraki adım yeni commit'in Draft PR incelemesi ve legacy baseline için ayrı
-karar verilmesidir.
+Sonraki adım güncel commit'in Draft PR incelemesidir; legacy baseline kararı
+yukarıdaki onaylı kayıtla tamamlanmıştır. Merge onayı verilmiş değildir.
 Migration hesabının API'de kullanılmaması operator/configuration
 önkoşuludur; credential dağıtımı ve dar production A2/işlem facade ACL'leri
 bu sentetik test ortamında tamamlanmış production işletimi sayılmaz.
@@ -547,7 +558,9 @@ güvenliğinin asıl kanıtı gerçek SQL saldırı/metadata testleridir.
 Frontend dosyaları değiştirilmedi; bu görevde frontend komutları kapsam
 gereği tekrar çalıştırılmadı. A2/actor/session modeli, C1, MFA, production
 credential/deployment, eski migration'lar, append-only geçmiş ve legacy
-CorrelationId değiştirilmedi. Legacy CorrelationId ayrı baseline kararıdır.
+CorrelationId değiştirilmedi. Legacy CorrelationId'nin ayrı baseline kararı,
+[19 Kasım 2026 tarihli DA-B27-01](SECURITY_DECISION_REGISTER.md#da-b27-01-legacy-correlationid-baseline)
+ile onaylanmıştır; mevcut değerler korunur.
 
 Operator remediation: script unsafe hali otomatik düzeltmez. Yetkili operatör
 rol/grantor/üye grafiğini incelemeli; gereken üyelik/option düzeltmesini ayrı

@@ -75,3 +75,17 @@ Yeni numaralı sicilin her kararına ait **Decision / Rationale / Security impac
 | DA-C1-25–28 | Bilinmeyen current scope ret, MFA/cache/provider genişletmesi yok, altı tablo/typed FK planı ve ayrı zaman kavramları |
 
 Bu ek eski açık kararları topluca onaylanmış saymaz. İlk operator/admin hesabının teslimi, activation, gerçek servis/bakım doğrulama prosedürü, audit retention/işletimi, MFA ve production ortamı açık kalır. Verification türü ve revision yetkisi bilinmeden genel Verified iş akışı kapalıdır. Mevcut B1.1 Historical + SharedPhysical reddi bugün sürer; önerilen typed association/window yolu ancak ileride aynı motorun açık ve testli genişletmesiyle çalışabilir. IR-04/05 eski rol anlamları değiştirilmez; yeni IT/OT kodu tasarımda ayrı tanımlanır.
+
+## 19 Kasım 2026 — B2.7 legacy correlation baseline kararı
+
+### DA-B27-01 Legacy CorrelationId baseline
+
+**Durum ve kapsam:** Kullanıcı tarafından 19 Kasım 2026'da PR #23 için onaylandı. Yalnız B2.7 kurulumundaki sabit legacy snapshot'ına uygulanır. Mevcut DA-C1-01–28 kararları korunur; bu kayıt yeni bir authorization izni veya runtime davranışı açmaz.
+
+**Karar:** `OriginKind=LegacyObservation` kayıtlarıyla ilişkili legacy snapshot audit olaylarının mevcut deterministik `CorrelationId` değeri tarihsel veri aktarım grubunu temsil eder. Aynı veritabanındaki legacy kayıtların bu tarihsel aktarım için aynı correlation değerini paylaşması kabul edilir. Bu değer tekil HTTP isteği, kullanıcı oturumu, yetkilendirme kanıtı veya benzersiz işlem kimliği olarak kullanılamaz.
+
+**Gerekçe:** İlk B2.7 migration'ının `md5('B27-legacy-observation|' || current_database())::uuid` değeri bir aktarım grubu etiketi olarak korunur. İstisna, rastgelelik iddiası taşımaz ve yalnız bu tarihsel snapshot'ın anlamını kesinleştirir. Eski migration'lar, append-only geçmiş ve mevcut legacy correlation değerleri değiştirilmez veya yeniden üretilmez; yeni migration gerekmez. Bu kabul, boş veritabanı kurulumunda aynı legacy capture kodunun çalışmasını da kapsar; sonradan oluşan runtime kayıtları legacy sayılamaz.
+
+**Güvenlik etkisi:** Gerçek runtime işlemlerinde bağımsız rastgele `CorrelationId` üretimi zorunlu olmaya devam eder. Legacy grup etiketi actor/account/session veya yetki kanıtı yerine geçmez. Eski kayıtların actor, olay tarihi veya doğrulama bilgileri uydurulmaz; bilinmeyen bilgiler bilinmeyen kalır. Varsa kaynak timestamp'i ile gerçek gözlem zamanı birbirine dönüştürülmez.
+
+**Gelecek etkisi:** Gelecekteki audit ve yetkilendirme işlemleri bu legacy istisnasını kullanamaz. Runtime correlation üretimi, veri bütünlüğü ve A1/A2 güvenlik kuralları değişmez. Bu karar C1 uygulaması, yeni endpoint/izin veya production deployment onayı değildir. Runtime kuralı ve legacy sınırı [tasarım bölüm 15.2'de](AUTHORIZATION_C1_DESIGN.md#152-audit-düzeyleri), ilk bulgunun karara bağlanması [P1 teknik raporunda](RECORD_AUDIT_ROLE_SEPARATION_P1.md#legacy-correlationid-incelemesi) yer alır.
