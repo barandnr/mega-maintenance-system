@@ -7,6 +7,12 @@ ayrımı iddiasını düzeltir: önceki HTTP factory migration hesabını kullan
 Eski secondary-runtime ret testleri gerçek API bağlantısının güvenli olduğunu
 kanıtlamıyordu. Bağımsız incelemenin P1 bulgusu geçerlidir.
 
+> Güncel membership P1 incelemesi: `e440cd1` sürümündeki kontroller ek capability
+> üyelerini ve korunmuş ADMIN OPTION'ı tam dışlamıyordu. Aşağıdaki ilk teslim
+> kanıtları bu yeni bulgunun kapandığı anlamına gelmez. Bu görevin değişikliği,
+> kesin üyelik sözleşmesi ve yeni kanıtları en sondaki **Membership P1**
+> bölümündedir. Değişiklikler commit/push/onay/merge yapılmadan incelemeye bırakılır.
+
 ## Değişiklik ve güven sınırı
 
 Yeni `20261118110508_SeparateRecordAuditRuntime` migration'ı eklenmiştir.
@@ -41,8 +47,10 @@ testleri kendi sentetik başarısız bağlantılarını korur.
 ## Gerçek rol erişim matrisi
 
 Aşağıdaki migration/API isimleri sentetik test ortamındaki hesaplardır.
-Operator script'i gerçek hedefte bu iki hesabın adını parametre alır; parola
-veya LOGIN hesabı üretmez. Hiçbir production ortamına uygulanmamıştır.
+Migration hesabı operator parametresidir. Yeni membership sözleşmesinde API
+LOGIN adı `mega_app_runtime` olarak sabittir; `runtime_role` parametresi bu
+adı doğrular, başka isim kabul etmez. Script parola veya LOGIN hesabı üretmez.
+Hiçbir production ortamına uygulanmamıştır.
 
 | DB rolü | begin_actor / assert_actor | Private capture/complete fonksiyonları | AuditEvents / RecordResponsibilities | SET ROLE writer |
 | --- | --- | --- | --- | --- |
@@ -293,7 +301,7 @@ komutu exit 0 verdi. Gerçek terminal çıktısı:
 
 ## Değişen dosyalar
 
-Bu P1 düzeltmesinin dosya listesi (24 dosya):
+Önceki e440cd1 düzeltmesinin dosya listesi (24 dosya):
 
 ```text
 docs/DEVELOPMENT.md
@@ -337,3 +345,238 @@ karar verilmesidir.
 Migration hesabının API'de kullanılmaması operator/configuration
 önkoşuludur; credential dağıtımı ve dar production A2/işlem facade ACL'leri
 bu sentetik test ortamında tamamlanmış production işletimi sayılmaz.
+
+## Membership P1 — ek üyeler ve ADMIN OPTION (bu görev)
+
+İncelenen HEAD `e440cd192d492a710c0ca8c379ae93c9ada62429`; başlangıç çalışma
+ağacı temiz, branch `feature/record-responsibility-audit-b2-7` idi. Bu görevde
+commit, push, PR onayı veya merge yapılmaz; HEAD ve main değiştirilmez.
+Önceki bölümlerdeki 836 integration sonucu önceki teslimin tarihsel kanıtıdır.
+
+### Kök neden ve hesap adı sözleşmesi
+
+`pg_auth_members WHERE member = capability_oid`, capability'nin başka role
+üyeliğini denetler. Capability'ye üye olan diğer hesapları (`roleid`) veya
+approved login altındaki nested üyeleri dışlamaz. Önceki recursive authority
+kontrolü de başka bir zararsız LOGIN hesabını cardinality üzerinden reddetmiyordu.
+Ayrıca GRANT'ta atlanan ADMIN değeri mevcut üyelik güncellenirken korunur;
+INHERIT/SET belirtmek ADMIN TRUE'yu kapatmaz. Bu davranış
+[PostgreSQL 18 GRANT belgesinde](https://www.postgresql.org/docs/18/sql-grant.html#SQL-GRANT-DESCRIPTION-ROLES)
+açıklanır.
+
+Önceki operator script'i LOGIN adını genel parametre olarak kabul ediyordu;
+repo bağlantı/test sözleşmesi gerçek API için `mega_app_runtime` kullanıyor.
+Görevin açık gerçek API hesabı şartı uyarınca script ve migration aynı sabit
+adı doğrular. Yeni config tablosu, rol-isimlerini taşıyan GUC veya ikinci izin
+sistemi eklenmez. `runtime_role` yalnız aynı adı açıkça teyit eder. Migration
+hesabı parametre olarak kalır; migration uygulandığında `current_user` bu
+onaylı hesap olmalıdır. Farklı runtime adı kullanan eski kurulum otomatik
+rename/repair görmez, 42501 ile kapanır ve ayrı operator incelemesi gerektirir.
+
+### Kesin invariant ve SQL
+
+| Parent rol | Tek izinli member | ADMIN | INHERIT | SET |
+| --- | --- | --- | --- | --- |
+| mega_record_audit_runtime | mega_app_runtime LOGIN | FALSE | TRUE | FALSE |
+| mega_record_audit_writer | onaylı migration hesabı | FALSE | FALSE | TRUE |
+
+Her iki parent NOLOGIN/NOSUPERUSER/NOCREATEDB/NOCREATEROLE/NOINHERIT/
+NOREPLICATION/NOBYPASSRLS olmak zorundadır; başka role üye olamaz.
+Her parent için tam bir `pg_auth_members` grant satırı vardır. Ek doğrudan
+üye, aynı çift için birden fazla grantor satırı veya ek dolaylı üye kabul
+edilmez. Migration/API login'lerine üye bir başka rol de transitive yol
+oluşturacağından reddedilir; INHERIT/SET FALSE olan gizli yollar da sayılır.
+Superuser'ın pg_has_role'deki örtük yetkisi gerçek katalog üyeliği sayılmaz;
+DBA güvenilir sınırdır.
+
+Operator script'i yalnız sıfır mevcut grant veya tek doğru mevcut grant
+halini kabul eder. Mevcut ADMIN TRUE, yanlış INHERIT/SET veya beklenmeyen
+üye, GRANT öncesinde 42501 üretir. Sessiz REVOKE, ALTER üyelik onarımı veya
+unsafe ADMIN'in sessizce düşürülmesi yoktur. Yeni/provizyon edilmiş doğru
+üyelikler açık seçeneklerle yazılır:
+
+```sql
+GRANT mega_record_audit_writer TO approved_migration_role
+    WITH ADMIN FALSE, INHERIT FALSE, SET TRUE;
+GRANT mega_record_audit_runtime TO mega_app_runtime
+    WITH ADMIN FALSE, INHERIT TRUE, SET FALSE;
+```
+
+Gerçek script `format('%I', ...)` ile parametre hesabını identifier olarak
+quote eder. Aynı direkt katalog ve recursive kontrol GRANT sonrasında da
+çalışır; artık tam bir grant satırı zorunludur. BEGIN/COMMIT korunur ve doğru
+konfigürasyonda tekrar çalıştırma üyeleri/options/grantor'u değiştirmez.
+
+Eski uygulanmış migration'lar değiştirilmedi. Yeni forward-only migration
+`20261118130110_EnforceRecordAuditMembership`, operator script'ine bağlı
+olmadan parent bayrakları, sabit API LOGIN, tam grant satırı sayısı, üç
+membership option ve recursive member kümesini doğrular. Provision edilmemiş
+sıfır üyelik migration'da kabul edilmez. Önceki recursive unsafe-authority,
+schema CREATE, tablo/kolon ayrıcalığı ve private function EXECUTE kontrolleri
+ayrıca tekrar çalışır. Bu migration yalnız doğrular; GRANT/REVOKE, tablo,
+actor fonksiyonu owner/SECURITY DEFINER, provenance veya audit verisi değişmez.
+Down güvenlik invariant'ını gevşetmek yerine NotSupportedException verir.
+
+### Gerçek PostgreSQL testleri
+
+Mevcut mandatory opt-in/loopback/PG18/sentetik *_tests fixture korumalarıyla
+ayrı taze küme kullanıldı. Önceki test kümesi ve verileri değiştirilmedi.
+Bootstrap öncesi gerçek terminal sonucu:
+
+```text
+PostgreSQL 18.7 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+protected_roles_before_bootstrap
+0
+```
+
+İlk fixture operator script'i iki rolü ve üyeliklerini sıfırdan oluşturdu.
+Yeni `MembershipAttacks` 14 saldırıyı operator ve gerçek yeni migration SQL'i
+üzerinde ayrı ayrı çalıştırır (28 vaka): ek LOGIN, approved login altında
+nested üye, runtime ADMIN TRUE / INHERIT FALSE / SET TRUE, writer ADMIN TRUE /
+INHERIT TRUE / SET FALSE, ek writer üyesi, nested migration üyesi, parent
+rollerin başka role üyeliği, eksik/yeniden adlandırılmış API LOGIN ve unsafe
+CREATEROLE. Her ret gerçek PostgresException.SqlState=42501 ile doğrulanır.
+Migration ayrıca her iki beklenen grant'in eksikliğini ayrı ayrı reddeder.
+
+Saldırılar mevcut izole test admin'iyle transaction içinde enjekte edilir.
+Validation savepoint'i sadece başarısız statement'ı geri alır; unsafe katalog
+snapshot'ı aynı kaldığı için sessiz onarım olmadığı doğrulanır. Son tüm
+transaction rollback'inden sonra başlangıç üyelikleri ve tam katalog grafiği
+korunur. Cluster seviyesindeki değişiklikler kalıcı bırakılmaz.
+
+Pozitif testler sıfır grant'ten provision, doğru konfigürasyonda idempotent
+rerun, direkt admin_option/inherit_option/set_option, tek recursive üye,
+gerçek API bağlantısında iki fonksiyonun çalışması ve role dönüşü, migration
+öncesi/sonrası function tanımı/owner/SECURITY DEFINER ve evidence ID'lerinin
+aynılığıdır. Gerçek API bağlantısının capability'yi başka hesaba GRANT etme
+ve capability'ye SET ROLE girişimleri de 42501 ile reddedilir.
+
+Mevcut testler silinmedi/skip edilmedi; metadata beklentilerine yalnız yeni
+9. migration eklendi. Yeni senaryo artışı 34'tür (önceki 836 integration'a ek).
+
+İlk hedefli komut ve gerçek çıktı:
+
+```text
+dotnet test tests/MegaMaintenance.IntegrationTests --no-build -c Release --filter 'FullyQualifiedName~RecordAuditRuntimeTests|FullyQualifiedName~RecordAuditMigrationTests|FullyQualifiedName~BothMigrationOrdersKeepIndependentHistories|FullyQualifiedName~RealA2CookieSuppliesActor'
+Test Run Successful.
+Total tests: 82
+     Passed: 82
+```
+
+TRX/log: `artifacts/p1-membership-targeted`. Son eklenen gerçek API GRANT ret
+assertion'ı derlendikten sonra aynı API testine yönelik ek koşu:
+
+```text
+dotnet test tests/MegaMaintenance.IntegrationTests --no-build -c Release --filter 'FullyQualifiedName~ActualApiIdentityAndMaintenanceConnectionsCannotBecomeMigrationOrWriterOrForgeProof'
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+```
+
+TRX/log: `artifacts/p1-membership-api-grant`. İki hedefli koşuda failed=0 ve
+skipped=0. Derleme 0 warning / 0 error; format kontrolü geçti.
+
+Aşağıdaki salt okunur sorgu gerçek API DB hesabıyla çalıştırıldı; pg_has_role
+üç membership option'ın yerine kullanılmadı:
+
+```sql
+SELECT r.rolname, u.rolname, m.admin_option, m.inherit_option, m.set_option
+FROM pg_auth_members m
+JOIN pg_roles r ON r.oid=m.roleid JOIN pg_roles u ON u.oid=m.member
+WHERE r.rolname IN ('mega_record_audit_runtime','mega_record_audit_writer');
+```
+
+Gerçek terminal çıktısı:
+
+```text
+         role_name         | approved_member  | admin_option | inherit_option | set_option
+---------------------------+------------------+--------------+----------------+------------
+ mega_record_audit_runtime | mega_app_runtime | f            | t              | f
+ mega_record_audit_writer  | mega_tests       | f            | f              | t
+(2 rows)
+
+ effective_capability_member
+-----------------------------
+ mega_app_runtime
+(1 row)
+
+   current_user   |   session_user   | writer_set | migration_member
+------------------+------------------+------------+------------------
+ mega_app_runtime | mega_app_runtime | f          | f
+(1 row)
+```
+
+Tam log: `artifacts/p1-membership-catalog-proof.log`.
+
+### Bu görevin tam backend sonucu ve sınırları
+
+Tam komut, yalnız bu görevin izole PostgreSQL 18 test env'i process'e
+yüklendikten sonra çalıştırıldı:
+
+```text
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File artifacts/p1-membership-backend.ps1
+# Wrapper: scripts/Test-Backend.ps1
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Coverage gate regression tests passed: 9
+Passed!  - Failed:     0, Passed:   332, Skipped:     0, Total:   332
+Passed!  - Failed:     0, Passed:   870, Skipped:     0, Total:   870
+Domain 100,00% (141/141)
+Application 100,00% (71/71)
+Infrastructure 99,81% (7482/7496)
+Api 97,94% (238/243)
+Backend 99,76% (7932/7951), minimum 81%
+Coverage gate passed.
+```
+
+Process exit 0. Integration süresi 27 m 11 s. TRX counters: unit
+332/332 ve integration 870/870 passed; failed=0, notExecuted=0. Hedefli
+82 + ek API 1 sonuçları tam toplamın üzerine eklenmez. Bu görevde başarısız
+veya skipped otomatik test yoktur. İlk küme başlatma helper'ının Windows
+Start-Process -Wait ile process ağacını beklemesi, yalnız helper durdurularak
+düzeltildi; PostgreSQL hazır olduğu pg_isready/version ile doğrulanmadan test
+başlatılmadı. Test/safeguard kapatılmadı.
+
+Tam log: `artifacts/p1-membership-backend.log`.
+TRX/Cobertura: `artifacts/test-runs/68daa2d2-6b88-4572-94d2-71a92dbec247`.
+Yeni generated migration designer'ı coverage satırlarına dahildir; membership
+güvenliğinin asıl kanıtı gerçek SQL saldırı/metadata testleridir.
+`git diff --check` ve eski migration/model snapshot içerik kontrolü geçti.
+
+Frontend dosyaları değiştirilmedi; bu görevde frontend komutları kapsam
+gereği tekrar çalıştırılmadı. A2/actor/session modeli, C1, MFA, production
+credential/deployment, eski migration'lar, append-only geçmiş ve legacy
+CorrelationId değiştirilmedi. Legacy CorrelationId ayrı baseline kararıdır.
+
+Operator remediation: script unsafe hali otomatik düzeltmez. Yetkili operatör
+rol/grantor/üye grafiğini incelemeli; gereken üyelik/option düzeltmesini ayrı
+kontrollü işlemle yapıp script'i yeniden çalıştırmalıdır. Bu görevde
+production remediation/deployment test edilmedi. Güvenilir DBA gelecekte
+kataloğu değiştirebilir; runtime'da ADMIN FALSE ve CREATEROLE FALSE olduğu
+sürece uygulama hesabı bu yetkiyi kendi kendine devredemez. Eşzamanlı trusted
+operator DDL'sine karşı kalıcı bir katalog kilidi/nonrepudiation garantisi yoktur.
+
+Son durum: bu membership/ADMIN OPTION P1'i yerel uygulama ve gerçek PG18
+kabul testleri düzeyinde giderildi. Production'da uygulanmış/doğrulanmış
+sayılmaz; unsafe mevcut kurulum ayrıca operator incelemesi gerektirir.
+Commit, push, PR onayı veya merge yapılmadı. İncelenen HEAD e440cd1 olarak
+korundu. Değişen/yeni dosyaların tamamı bağımsız inceleme için
+`artifacts/p1-membership-review.patch` içinde bulunur; patch uygulanmadı ve
+index değiştirilmedi. Sonraki adım bu diff'in bağımsız kod incelemesidir.
+
+### Bu görevin değişen dosyaları
+
+Toplam 9 dosya; index ve HEAD değiştirilmedi:
+
+```text
+docs/DEVELOPMENT.md
+docs/RECORD_AUDIT_ROLE_SEPARATION_P1.md
+ops/postgresql/prepare-record-audit-role.sql
+src/MegaMaintenance.Infrastructure/Persistence/Migrations/20261118130110_EnforceRecordAuditMembership.Designer.cs
+src/MegaMaintenance.Infrastructure/Persistence/Migrations/20261118130110_EnforceRecordAuditMembership.cs
+tests/MegaMaintenance.IntegrationTests/MaintenanceCoreTests.cs
+tests/MegaMaintenance.IntegrationTests/RecordAuditMigrationTests.cs
+tests/MegaMaintenance.IntegrationTests/RecordAuditRuntimeTests.cs
+tests/MegaMaintenance.IntegrationTests/RecordAuditTestSupport.cs
+```

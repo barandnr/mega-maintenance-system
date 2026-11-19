@@ -15,6 +15,7 @@ internal sealed class RecordAuditTestStore(InstallationTestStore installations) 
 {
     internal const string Migration = "20261118063039_AddRecordResponsibilityAudit";
     internal const string RuntimeMigration = "20261118110508_SeparateRecordAuditRuntime";
+    internal const string MembershipMigration = "20261118130110_EnforceRecordAuditMembership";
     internal const string Writer = "mega_record_audit_writer";
     internal InstallationTestStore Installations { get; } = installations;
     internal AuthApiFactory Factory => Installations.Positions.Factory;

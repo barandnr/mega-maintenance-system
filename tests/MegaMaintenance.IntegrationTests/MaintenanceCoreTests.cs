@@ -62,7 +62,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
         Assert.False(identity.Database.HasPendingModelChanges());
         Assert.False(maintenance.Database.HasPendingModelChanges());
         Assert.Empty(await identity.Database.GetPendingMigrationsAsync());
-        Assert.Equal([RecordAuditTestStore.Migration, RecordAuditTestStore.RuntimeMigration], await maintenance.Database.GetPendingMigrationsAsync());
+        Assert.Equal([RecordAuditTestStore.Migration, RecordAuditTestStore.RuntimeMigration, RecordAuditTestStore.MembershipMigration], await maintenance.Database.GetPendingMigrationsAsync());
 
         var tables = await QueryStrings(connectionString,
             "SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public', 'maintenance') ORDER BY 1");
@@ -162,7 +162,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
             Assert.Equal("timestamp with time zone", entity.FindProperty("CreatedAtUtc")!.GetColumnType());
         });
         var migrations = context.GetService<IMigrationsAssembly>();
-        Assert.Equal(MaintenanceMigrations.Append(RecordAuditTestStore.Migration).Append(RecordAuditTestStore.RuntimeMigration), migrations.Migrations.Keys);
+        Assert.Equal(MaintenanceMigrations.Append(RecordAuditTestStore.Migration).Append(RecordAuditTestStore.RuntimeMigration).Append(RecordAuditTestStore.MembershipMigration), migrations.Migrations.Keys);
         var migration = migrations.CreateMigration(migrations.Migrations[MaintenanceMigrations[0]], context.Database.ProviderName!);
         Assert.Equal("maintenance", Assert.Single(migration.UpOperations.OfType<EnsureSchemaOperation>()).Name);
         Assert.Equal(3, migration.UpOperations.Count);

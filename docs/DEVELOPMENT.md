@@ -104,6 +104,11 @@ HTTP testleri `mega_app_runtime` ile bağlanır. Operator önkoşulu
 [prepare-record-audit-role.sql](../ops/postgresql/prepare-record-audit-role.sql)
 ayrı `migration_role` ve `runtime_role` parametreleri ister. Runtime yalnız
 `mega_record_audit_runtime` capability üyeliği alır; writer/migration üyeliği almaz.
+Membership P1 sözleşmesinde `runtime_role=mega_app_runtime` zorunludur; başka
+LOGIN adı `42501` ile reddedilir. Capability için tek doğrudan/dolaylı üye bu
+hesaptır: ADMIN FALSE / INHERIT TRUE / SET FALSE. Writer'ın tek üyesi onaylı
+migration hesabıdır: ADMIN FALSE / INHERIT FALSE / SET TRUE. Hatalı mevcut
+üyelikler script tarafından onarılmaz; operator incelemesi gerekir.
 İlgili ACL ve test ayrıntıları [B2.7 P1 raporundadır](RECORD_AUDIT_ROLE_SEPARATION_P1.md).
 
 ```powershell
