@@ -2,7 +2,7 @@ using MegaMaintenance.Domain.Identity;
 
 namespace MegaMaintenance.Application.Authorization;
 
-public sealed class OperationAuthorizer(IOperationCatalog catalog, IAuthorizationEvidenceReader evidenceReader,
+public sealed partial class OperationAuthorizer(IOperationCatalog catalog, IAuthorizationEvidenceReader evidenceReader,
     TimeProvider time) : IOperationAuthorizer
 {
     public async Task<AuthorizationDecision> AuthorizeAsync(AuthorizationRequest request, CancellationToken cancellationToken = default)
