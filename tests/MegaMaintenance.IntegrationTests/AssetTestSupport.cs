@@ -20,14 +20,14 @@ internal sealed class AssetTestStore : IAsyncDisposable
     private AssetTestStore(string connectionString)
     {
         ConnectionString = connectionString;
-        Factory = new AuthApiFactory(connectionString);
+        Factory = new AuthApiFactory(connectionString, bootstrap: true);
     }
 
     internal static async Task<AssetTestStore> CreateAsync(string validatedConnection, bool isolated = false)
     {
         var store = new AssetTestStore(isolated ? await HistoryTestSupport.CreateDatabaseAsync(validatedConnection) : validatedConnection);
         await using var scope = store.Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().Database.MigrateAsync();
+        await RecordAuditTestStore.ThroughB26Async(scope.ServiceProvider.GetRequiredService<MaintenanceContext>());
         return store;
     }
 

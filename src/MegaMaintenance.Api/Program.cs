@@ -1,5 +1,6 @@
 using MegaMaintenance.Api.Authentication;
 using MegaMaintenance.Api.Authorization;
+using MegaMaintenance.Application.Records;
 using MegaMaintenance.Infrastructure.Health;
 using MegaMaintenance.Infrastructure.Identity;
 using MegaMaintenance.Infrastructure.Persistence;
@@ -11,6 +12,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddIdentityStorage(services => services.GetRequiredService<IConfiguration>().GetConnectionString("PostgreSql"));
 builder.Services.AddMaintenanceStorage(services => services.GetRequiredService<IConfiguration>().GetConnectionString("PostgreSql"));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IRecordActorContext, SessionRecordActorContext>();
 builder.AddSecureSessions();
 builder.Services.AddBusinessAccessAuthorization();
 

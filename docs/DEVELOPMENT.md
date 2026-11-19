@@ -96,6 +96,21 @@ yanıtını doğrular. Şema hazırlama ve temizleme işlemleri testin sorumlulu
 API'nin yerel geliştirme bağlantısını ayrı olarak tanımlayın. Test ve geliştirme
 veritabanları farklı olmalıdır.
 
+B2.7 rol ayrımı: `ConnectionStrings:PostgreSql` yalnız ayrı uygulama runtime
+LOGIN hesabını taşımalıdır. Migration hesabını API'ye, User Secrets'a veya API
+process environment'ına vermeyin. `MEGA_TEST_POSTGRES_CONNECTION` içindeki
+`mega_tests` yalnız migration/sentetik fixture işlemlerinde kullanılır; gerçek
+HTTP testleri `mega_app_runtime` ile bağlanır. Operator önkoşulu
+[prepare-record-audit-role.sql](../ops/postgresql/prepare-record-audit-role.sql)
+ayrı `migration_role` ve `runtime_role` parametreleri ister. Runtime yalnız
+`mega_record_audit_runtime` capability üyeliği alır; writer/migration üyeliği almaz.
+Membership P1 sözleşmesinde `runtime_role=mega_app_runtime` zorunludur; başka
+LOGIN adı `42501` ile reddedilir. Capability için tek doğrudan/dolaylı üye bu
+hesaptır: ADMIN FALSE / INHERIT TRUE / SET FALSE. Writer'ın tek üyesi onaylı
+migration hesabıdır: ADMIN FALSE / INHERIT FALSE / SET TRUE. Hatalı mevcut
+üyelikler script tarafından onarılmaz; operator incelemesi gerekir.
+İlgili ACL ve test ayrıntıları [B2.7 P1 raporundadır](RECORD_AUDIT_ROLE_SEPARATION_P1.md).
+
 ```powershell
 $apiConnection = Read-Host 'Yerel gelistirme PostgreSQL baglanti dizesi' -AsSecureString
 $env:ConnectionStrings__PostgreSql = [Net.NetworkCredential]::new('', $apiConnection).Password

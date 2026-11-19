@@ -20,7 +20,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
     public async Task BaselineLockAndTriggerInstallationLeaveNoUnrecordedConcurrentWriteWindow()
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await maintenance.GetService<IMigrator>().MigrateAsync("20261116132335_AddTerminalLocations");
@@ -40,7 +40,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
         await blocker.OpenAsync();
         await using var blockTransaction = await blocker.BeginTransactionAsync();
         await HistoryTestSupport.ExecuteAsync(blocker, """LOCK TABLE maintenance."Locations" IN SHARE ROW EXCLUSIVE MODE""");
-        var migrationTask = maintenance.Database.MigrateAsync();
+        var migrationTask = RecordAuditTestStore.ThroughB26Async(maintenance);
         await using var writer = new NpgsqlConnection(connectionString);
         await writer.OpenAsync();
         await using var writerTransaction = await writer.BeginTransactionAsync(IsolationLevel.Serializable);
@@ -105,7 +105,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
     public async Task MigrationRejectsAnUnpreparedPrincipalWithoutCreatingPartialHistory()
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await maintenance.GetService<IMigrator>().MigrateAsync("20261116132335_AddTerminalLocations");
@@ -119,7 +119,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
         await using var unprepared = new NpgsqlConnection(HistoryTestEnvironment.RuntimeConnection(connectionString));
         await unprepared.OpenAsync();
         await using var delta = new NpgsqlCommand(
-            maintenance.GetService<IMigrator>().GenerateScript("20261116132335_AddTerminalLocations"), unprepared);
+            maintenance.GetService<IMigrator>().GenerateScript("20261116132335_AddTerminalLocations", InstallationTestStore.Migration), unprepared);
         var error = await Assert.ThrowsAsync<PostgresException>(() => delta.ExecuteNonQueryAsync());
         Assert.Equal("42501", error.SqlState);
         Assert.Equal("The migration principal requires SET ROLE to the location history owner.", error.MessageText);
@@ -144,7 +144,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
         Assert.Equal(["LocationChangeSets", "LocationRevisions", "TerminalLocationHistoryHeads"],
             migration.UpOperations.OfType<CreateTableOperation>().Select(operation => operation.Name).Order());
         Assert.All(migration.UpOperations.OfType<CreateTableOperation>(), operation => Assert.Equal("maintenance", operation.Schema));
-        var sql = context.GetService<IMigrator>().GenerateScript("20261116132335_AddTerminalLocations");
+        var sql = context.GetService<IMigrator>().GenerateScript("20261116132335_AddTerminalLocations", InstallationTestStore.Migration);
         Assert.DoesNotContain("CREATE ROLE", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("AspNet", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("UserSessions", sql, StringComparison.Ordinal);
@@ -161,7 +161,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
     public async Task UnsafeDefaultPrivilegesFailTheMigrationAndRollBackItsEntireSchema(string privilege)
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await context.GetService<IMigrator>().MigrateAsync("20261116132335_AddTerminalLocations");
@@ -169,7 +169,7 @@ public sealed class LocationHistoryMigrationTests(IdentityDatabaseFixture databa
         await connection.OpenAsync();
         await HistoryTestSupport.ExecuteAsync(connection,
             $"ALTER DEFAULT PRIVILEGES IN SCHEMA maintenance GRANT {privilege} TO mega_history_runtime");
-        var error = await Assert.ThrowsAsync<PostgresException>(() => context.Database.MigrateAsync());
+        var error = await Assert.ThrowsAsync<PostgresException>(() => RecordAuditTestStore.ThroughB26Async(context));
         Assert.Equal("42501", error.SqlState);
         Assert.Equal("Unexpected location history privileges; operator review required.", error.MessageText);
         await using var command = new NpgsqlCommand("""SELECT to_regclass('maintenance."LocationRevisions"') IS NULL""", connection);

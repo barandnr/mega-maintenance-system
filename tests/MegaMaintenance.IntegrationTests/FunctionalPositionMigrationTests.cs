@@ -37,7 +37,7 @@ public sealed class FunctionalPositionMigrationTests(IdentityDatabaseFixture dat
     public async Task UpgradePreservesAllSevenMaintenanceTablesDataObjectsAndIdentityHistory()
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityStorageContext>();
@@ -110,7 +110,7 @@ public sealed class FunctionalPositionMigrationTests(IdentityDatabaseFixture dat
     public async Task UnsafeDefaultsFailClosedAndRollBackBothTablesFunctionsAndHistory(string scopeSql, string privilege, string grantee)
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await context.GetService<IMigrator>().MigrateAsync(AssetTestStore.Migration);

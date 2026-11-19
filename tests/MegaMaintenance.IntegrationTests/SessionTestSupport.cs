@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 
 namespace MegaMaintenance.IntegrationTests;
 
@@ -17,13 +18,18 @@ internal sealed class SessionTestClock : TimeProvider
     public void Advance(TimeSpan amount) => Interlocked.Add(ref _ticks, amount.Ticks);
 }
 
-internal sealed class AuthApiFactory(string connectionString, TimeProvider? time = null, string environment = "Testing") : WebApplicationFactory<Program>
+internal sealed class AuthApiFactory(string connectionString, TimeProvider? time = null, string environment = "Testing", bool bootstrap = false) : WebApplicationFactory<Program>
 {
+    // Bootstrap factories are used only for DDL/fixture inspection, never HTTP clients.
+    internal string ApiConnectionString => !bootstrap && !string.IsNullOrEmpty(connectionString)
+        && new NpgsqlConnectionStringBuilder(connectionString).Username == "mega_tests"
+        ? HistoryTestEnvironment.ApiRuntimeConnection(connectionString) : connectionString;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment);
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["ConnectionStrings:PostgreSql"] = connectionString }));
+            new Dictionary<string, string?> { ["ConnectionStrings:PostgreSql"] = ApiConnectionString }));
         if (time is not null)
             builder.ConfigureServices(services => services.Replace(ServiceDescriptor.Singleton(time)));
     }

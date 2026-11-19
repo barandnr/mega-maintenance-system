@@ -21,7 +21,7 @@ internal sealed class PositionTestStore : IAsyncDisposable
     private PositionTestStore(string connectionString)
     {
         ConnectionString = connectionString;
-        Factory = new AuthApiFactory(connectionString);
+        Factory = new AuthApiFactory(connectionString, bootstrap: true);
     }
 
     internal static async Task<PositionTestStore> CreateAsync(string validatedConnection, bool isolated = false, string? migration = null)
@@ -29,7 +29,8 @@ internal sealed class PositionTestStore : IAsyncDisposable
         var store = new PositionTestStore(isolated ? await HistoryTestSupport.CreateDatabaseAsync(validatedConnection) : validatedConnection);
         await using var scope = store.Factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
-        await context.GetService<IMigrator>().MigrateAsync(migration);
+        // Stage regressions keep their B2.6 boundary. B2.7 has an explicit Identity/actor prerequisite.
+        await context.GetService<IMigrator>().MigrateAsync(migration ?? InstallationTestStore.Migration);
         context.AddRange(Terminal.Create(store.TerminalId, "Synthetic position terminal", TimeProvider.System),
             Terminal.Create(store.OtherTerminalId, "Synthetic separate position terminal", TimeProvider.System));
         await context.SaveChangesAsync();

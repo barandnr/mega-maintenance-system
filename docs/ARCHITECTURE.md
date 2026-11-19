@@ -1,5 +1,7 @@
 # Backend mimarisi
 
+> 18 Kasım 2026 — B2.7-A/B, [kayıt sorumluluğu ve audit temelini](RECORD_RESPONSIBILITY_AUDIT_B2_7.md) ekler: iki append-only sidecar/audit tablosu, Identity A2 önkoşulu, gerçek server session actor'ı ve zorunlu atomik capture. Yeni migration/operator rolü ayrı incelenir. C1 tabloları, pozitif BusinessAccess veya yeni endpoint açılmaz; eski domain kimlikleri ve B2.3–B2.6 SQL protokolleri korunur.
+
 > 18 Kasım 2026 — PR #21'in merge edildiği `1c057810a431eec19cd3fa363a4715c0490c7abd` temelinde [B2.7/C1 tasarımı](AUTHORIZATION_C1_DESIGN.md) hazırlandı. Yalnız tasarım incelemesidir; runtime, şema veya erişim açmaz. Kayıt sorumluluğu fiziksel sahiplikten ayrılır; current cihaz kapsamı açık Installation'dan, historical erişim özgün kayıt/association ve sınırlı kesitten çözülür. Mevcut BusinessAccess/OperationAuthorizer için typed scope, sorgu filtresi ve ortak transaction genişletmeleri gelecekte ayrı uygulama gerektirir. Provider/Supplier kapsam dışıdır. Önceki aşama kayıtları aşağıda tarihsel bağlamıyla korunur.
 
 > 17 Kasım 2026 — B2.6 açık kullanıcı onayıyla Seçenek B’yi uygular. AssetInstallations, tek açık cihaz kurulumu, tarihsel Location/Position kesiti, READ COMMITTED kontrollü açma/kapatma/aynı terminal taşıma/cihaz değiştirme ve zorunlu Position transaction marker’ı ekler. Ayrı NOLOGIN writer yalnız yeni tabloda dar haklar alır. Runtime iş erişimi varsayılan rettir. [B2.6 uygulaması ve test kanıtları](ASSET_INSTALLATION_HISTORY_B2_6.md).

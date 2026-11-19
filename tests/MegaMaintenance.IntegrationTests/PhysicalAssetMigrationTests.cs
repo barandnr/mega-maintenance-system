@@ -40,7 +40,7 @@ public sealed class PhysicalAssetMigrationTests(IdentityDatabaseFixture database
     public async Task UpgradePreservesAllExistingMaintenanceDataObjectsAndSeparateIdentityHistory()
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityStorageContext>();
@@ -91,7 +91,7 @@ public sealed class PhysicalAssetMigrationTests(IdentityDatabaseFixture database
     public async Task UnsafeDefaultsRefuseEntireMigrationWithoutPartialObjects(string scopeSql, string privilege, string grantee)
     {
         var connectionString = await HistoryTestSupport.CreateDatabaseAsync(database.ConnectionString);
-        await using var factory = new AuthApiFactory(connectionString);
+        await using var factory = new AuthApiFactory(connectionString, bootstrap: true);
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         await context.GetService<IMigrator>().MigrateAsync(HistoryTestSupport.Migration);
