@@ -1,4 +1,5 @@
 using MegaMaintenance.Domain.Assets;
+using MegaMaintenance.Domain.Authorization;
 using MegaMaintenance.Domain.Locations;
 using MegaMaintenance.Domain.Organizations;
 using MegaMaintenance.Domain.Positions;
@@ -9,6 +10,10 @@ namespace MegaMaintenance.Infrastructure.Persistence;
 
 public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> options) : DbContext(options)
 {
+    public DbSet<OrganizationTerminalAssociation> OrganizationTerminalAssociations => Set<OrganizationTerminalAssociation>();
+    public DbSet<AccountOrganizationMembership> AccountOrganizationMemberships => Set<AccountOrganizationMembership>();
+    public DbSet<AccountTerminalGrant> AccountTerminalGrants => Set<AccountTerminalGrant>();
+    public DbSet<AccountPermissionGrant> AccountPermissionGrants => Set<AccountPermissionGrant>();
     public DbSet<RecordResponsibility> RecordResponsibilities => Set<RecordResponsibility>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<PhysicalAsset> PhysicalAssets => Set<PhysicalAsset>();
@@ -25,6 +30,10 @@ public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> opti
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("maintenance");
+        modelBuilder.ApplyConfiguration(new OrganizationTerminalAssociationConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountOrganizationMembershipConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountTerminalGrantConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountPermissionGrantConfiguration());
         modelBuilder.ApplyConfiguration(new RecordResponsibilityConfiguration());
         modelBuilder.ApplyConfiguration(new AuditEventConfiguration());
         modelBuilder.ApplyConfiguration(new PhysicalAssetConfiguration());

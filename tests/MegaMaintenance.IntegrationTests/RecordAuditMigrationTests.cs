@@ -38,12 +38,12 @@ public sealed class RecordAuditMigrationTests(IdentityDatabaseFixture database)
             await using var scope = factory.Services.CreateAsyncScope();
             var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
             await RecordAuditTestStore.ThroughB26Async(context);
-            var error = await Assert.ThrowsAsync<PostgresException>(() => context.Database.MigrateAsync());
+            var error = await Assert.ThrowsAsync<PostgresException>(() => context.GetService<IMigrator>().MigrateAsync(RecordAuditTestStore.MembershipMigration));
             Assert.Equal("23514", error.SqlState);
             Assert.Equal("Identity A2 must be migrated before B2.7.", error.MessageText);
             Assert.Equal(6, (await context.Database.GetAppliedMigrationsAsync()).Count());
             await scope.ServiceProvider.GetRequiredService<IdentityStorageContext>().Database.MigrateAsync();
-            await context.Database.MigrateAsync();
+            await context.GetService<IMigrator>().MigrateAsync(RecordAuditTestStore.MembershipMigration);
             Assert.Equal(9, (await context.Database.GetAppliedMigrationsAsync()).Count());
         }
         await using var store = await RecordAuditTestStore.CreateAsync(database.ConnectionString, migrate: false);

@@ -1,5 +1,7 @@
 # Backend mimarisi
 
+> 19 Kasım 2026 — C1-A çalışma branch'inde dört authority tablosu ve statik rol/operation politikası eklenir. Typed authority audit, deferred atomiklik ve kapalı runtime ACL sınırı [C1-A uygulama kaydında](AUTHORIZATION_C1_A_IMPLEMENTATION.md) açıklanır. Association audit referansı yalnız kayıt oluşturma kanıtıdır; gerçek iş ilişkisi doğrulaması değildir. Operator bootstrap, C1-B/C/D/E ve pozitif BusinessAccess açılmaz. Aşağıdaki önceki aşama kayıtları tarihsel bağlamlarıyla korunur.
+
 > 18 Kasım 2026 — B2.7-A/B, [kayıt sorumluluğu ve audit temelini](RECORD_RESPONSIBILITY_AUDIT_B2_7.md) ekler: iki append-only sidecar/audit tablosu, Identity A2 önkoşulu, gerçek server session actor'ı ve zorunlu atomik capture. Yeni migration/operator rolü ayrı incelenir. C1 tabloları, pozitif BusinessAccess veya yeni endpoint açılmaz; eski domain kimlikleri ve B2.3–B2.6 SQL protokolleri korunur.
 
 > 18 Kasım 2026 — PR #21'in merge edildiği `1c057810a431eec19cd3fa363a4715c0490c7abd` temelinde [B2.7/C1 tasarımı](AUTHORIZATION_C1_DESIGN.md) hazırlandı. Yalnız tasarım incelemesidir; runtime, şema veya erişim açmaz. Kayıt sorumluluğu fiziksel sahiplikten ayrılır; current cihaz kapsamı açık Installation'dan, historical erişim özgün kayıt/association ve sınırlı kesitten çözülür. Mevcut BusinessAccess/OperationAuthorizer için typed scope, sorgu filtresi ve ortak transaction genişletmeleri gelecekte ayrı uygulama gerektirir. Provider/Supplier kapsam dışıdır. Önceki aşama kayıtları aşağıda tarihsel bağlamıyla korunur.

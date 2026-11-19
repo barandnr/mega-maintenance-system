@@ -84,10 +84,19 @@ internal sealed class AuditEventConfiguration : IEntityTypeConfiguration<AuditEv
             table.HasCheckConstraint("CK_Audit_Time", "isfinite(\"RecordedAtUtc\") AND (\"ActorValidUntilUtc\" IS NULL OR isfinite(\"ActorValidUntilUtc\"))");
             table.HasCheckConstraint("CK_Audit_Correlation", "\"CorrelationId\" <> '00000000-0000-0000-0000-000000000000'::uuid");
             table.HasCheckConstraint("CK_Audit_NoGrant", "\"RelatedGrantId\" IS NULL");
+            table.HasCheckConstraint("CK_Audit_AuthorityTarget", """
+                ("AuthorityTargetKind"=0 AND num_nonnulls("TargetAssociationId","TargetMembershipAccountId","TargetTerminalGrantId","TargetPermissionGrantId","AuthorityOperationCode","AuthoritySourcePermissionGrantId","DelegationAuthorityPermissionGrantId")=0)
+                OR ("TargetKind"=0 AND "RelatedResponsibilityId" IS NULL AND "ActorKind"=2 AND "Outcome"=2 AND "ReasonCode"=0 AND "ScopeTerminalId" IS NOT NULL
+                    AND (("AuthorityTargetKind"=1 AND "EventKind"=15 AND "TargetAssociationId" IS NOT NULL AND "ScopeOrganizationId" IS NOT NULL AND num_nonnulls("TargetAssociationId","TargetMembershipAccountId","TargetTerminalGrantId","TargetPermissionGrantId")=1 AND "AuthorityOperationCode" IS NULL)
+                      OR ("AuthorityTargetKind"=2 AND "EventKind" IN (12,13) AND "TargetTerminalGrantId" IS NOT NULL AND num_nonnulls("TargetAssociationId","TargetMembershipAccountId","TargetTerminalGrantId","TargetPermissionGrantId")=1 AND "AuthorityOperationCode" IS NULL)
+                      OR ("AuthorityTargetKind"=3 AND "EventKind" IN (10,11) AND "TargetPermissionGrantId" IS NOT NULL AND num_nonnulls("TargetAssociationId","TargetMembershipAccountId","TargetTerminalGrantId","TargetPermissionGrantId")=1 AND "AuthorityOperationCode" IS NOT NULL AND "AuthorityOperationCode" BETWEEN 1 AND 16)))
+                OR ("AuthorityTargetKind"=4 AND "EventKind"=15 AND "TargetKind"=0 AND "RelatedResponsibilityId" IS NULL AND "ActorKind"=2 AND "Outcome"=2 AND "ReasonCode"=0 AND "ScopeOrganizationId" IS NOT NULL AND "ScopeTerminalId" IS NULL AND "TargetMembershipAccountId" IS NOT NULL AND num_nonnulls("TargetAssociationId","TargetMembershipAccountId","TargetTerminalGrantId","TargetPermissionGrantId","AuthorityOperationCode","AuthoritySourcePermissionGrantId","DelegationAuthorityPermissionGrantId")=1)
+                """);
             table.HasCheckConstraint("CK_Audit_ActorContext", "(\"EventKind\"=1 AND \"ActorKind\"=2 AND \"TargetKind\"=0 AND \"ActorValidUntilUtc\" IS NOT NULL AND \"ActorValidUntilUtc\">\"RecordedAtUtc\" AND \"Outcome\"=2 AND \"ReasonCode\"=0 AND \"RelatedResponsibilityId\" IS NULL) OR (\"EventKind\"<>1 AND \"ActorValidUntilUtc\" IS NULL)");
         });
         RecordTargetConfiguration.Configure(builder);
         builder.Property(row => row.DatabaseTransactionId).HasColumnType("xid8");
+        builder.Property(row => row.AuthorityTargetKind).HasDefaultValue(0);
         builder.HasIndex(row => row.DatabaseTransactionId).IsUnique().HasFilter("\"EventKind\"=1").HasDatabaseName("UX_Audit_ActorTransaction");
         builder.HasIndex(row => row.CorrelationId);
         builder.HasOne<Terminal>().WithMany().HasForeignKey(row => row.ScopeTerminalId).OnDelete(DeleteBehavior.Restrict);

@@ -45,3 +45,17 @@ B2.1 yalnız iki bağımsız kimliği saklar; B2.3 bu kimlikleri değiştirmeden
 | C1-D/E | Minimum current inventory, açık historical snapshot, dar yönetim; ardından komut başına izinli yazmalar | Tasarımın 56 gelecek kabul senaryosu ve bütün mevcut regresyon kapıları |
 
 Altı yeni tablo yalnız öneridir; bu PR'da entity, migration, SQL, endpoint, seed veya frontend değişmez. Customer tek kuruluş/tek current terminal, personel somut terminal atamaları, tarihsel özel kayıtların özgün bağlamı ve müşteri iç veri yasağı tasarımda açıklanır. Provider/Supplier, fiziksel owner alanları ve cross-terminal transfer bu plana eklenmez. Gelecekteki Identity-first migration bağımlılığı iki ayrı history'yi birleştirmez; geçmiş migration'lar düzenlenmez. Katalog/adaptör yalnız bütün kaynak, sorgu, iptal ve audit bağımlılıkları tamamlandıktan sonra açılabilir.
+
+## 19 Kasım 2026 — C1-A uygulama kapsamı
+
+Kullanıcı C1-A authority storage/static policy çalışmasını, dar typed audit genişletmesini
+ve SourceEvidenceReference için aynı association'ın oluşturma audit'ini ayrıca onayladı.
+[Uygulama ve doğrulama kaydı](AUTHORIZATION_C1_A_IMPLEMENTATION.md), dört tabloyu, yeni
+forward-only migration'ı ve PostgreSQL/ACL sınırlarını açıklar. Bu onay C1-B/C/D/E,
+gerçek grant yönetim komutları veya operator/Admin bootstrap teslimini kapsamaz.
+
+Association audit'i gerçek kuruluş–terminal iş ilişkisi doğrulaması değildir. Bu
+doğrulamanın belge/sözleşme kaynağı, yetkili kişi ve onay prosedürü açık bağımlılıktır;
+gelecekte ayrı typed kaynak modeli gerekebilir. Backdating ve geçmiş ilişki kabulü
+kapalıdır. Gerçek ilişki doğrulaması ve tam authority path tamamlanmadan production
+BusinessAccess açılamaz. EmptyOperationCatalog ve kapalı evidence adaptörü korunur.

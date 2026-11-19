@@ -43,7 +43,7 @@ internal sealed class RecordAuditTestStore(InstallationTestStore installations) 
         Assert.NotNull(store.Session);
         if (migrate)
         {
-            await maintenance.Database.MigrateAsync();
+            await maintenance.GetService<IMigrator>().MigrateAsync(MembershipMigration);
             // Do not let missing schema USAGE mask the evidence table/function ACL assertions.
             await maintenance.Database.ExecuteSqlRawAsync("GRANT USAGE ON SCHEMA maintenance TO mega_history_runtime");
         }
@@ -89,7 +89,14 @@ internal sealed class RecordAuditTestStore(InstallationTestStore installations) 
     internal async Task<AuditEvent[]> AuditsAsync()
     {
         await using var scope = Factory.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().AuditEvents.AsNoTracking().ToArrayAsync();
+        // This fixture deliberately stays at the B2.7 migration boundary. Project the newer read model
+        // without requiring C1 columns in that historical schema; C1 tests query the latest table directly.
+        return await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().AuditEvents.FromSqlRaw("""
+            SELECT a.*,0 AS "AuthorityTargetKind",NULL::uuid AS "TargetAssociationId",NULL::uuid AS "TargetMembershipAccountId",
+                NULL::uuid AS "TargetTerminalGrantId",NULL::uuid AS "TargetPermissionGrantId",NULL::integer AS "AuthorityOperationCode",
+                NULL::uuid AS "AuthoritySourcePermissionGrantId",NULL::uuid AS "DelegationAuthorityPermissionGrantId"
+            FROM maintenance."AuditEvents" a
+            """).AsNoTracking().ToArrayAsync();
     }
 
     internal async Task<bool> TerminalExistsAsync(Guid id)
@@ -101,7 +108,7 @@ internal sealed class RecordAuditTestStore(InstallationTestStore installations) 
     internal async Task MigrateAsync()
     {
         await using var scope = Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().GetService<IMigrator>().MigrateAsync(MembershipMigration);
     }
 
     internal static Task ThroughB26Async(MaintenanceContext context) =>
