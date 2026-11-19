@@ -42,6 +42,14 @@ public sealed class AuditEvent
     public Guid? ScopeTerminalId { get; private set; }
     public Guid? ScopeOrganizationId { get; private set; }
     public Guid? RelatedGrantId { get; private set; }
+    public int AuthorityTargetKind { get; private set; }
+    public Guid? TargetAssociationId { get; private set; }
+    public Guid? TargetTerminalGrantId { get; private set; }
+    public Guid? TargetPermissionGrantId { get; private set; }
+    public Guid? TargetMembershipAccountId { get; private set; }
+    public int? AuthorityOperationCode { get; private set; }
+    public Guid? AuthoritySourcePermissionGrantId { get; private set; }
+    public Guid? DelegationAuthorityPermissionGrantId { get; private set; }
     public Guid? RelatedResponsibilityId { get; private set; }
     public AuditReasonCode ReasonCode { get; private set; }
     public DateTime RecordedAtUtc { get; private set; }

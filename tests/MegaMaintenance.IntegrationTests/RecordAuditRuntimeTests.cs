@@ -295,8 +295,8 @@ public sealed class RecordAuditRuntimeTests(IdentityDatabaseFixture database)
         var evidence = (await store.AuditsAsync()).Select(row => row.Id).Order().ToArray();
         var responsibilities = (await store.ResponsibilitiesAsync()).Select(row => row.Id).Order().ToArray();
         var memberships = await ReadMembershipsAsync(admin);
-        await context.Database.MigrateAsync();
-        await context.Database.MigrateAsync();
+        await context.GetService<IMigrator>().MigrateAsync(RecordAuditTestStore.MembershipMigration);
+        await context.GetService<IMigrator>().MigrateAsync(RecordAuditTestStore.MembershipMigration);
         Assert.Equal(definitions, await FunctionsAsync(admin));
         Assert.Equal(ownership, await owners.ExecuteScalarAsync());
         Assert.Equal(evidence, (await store.AuditsAsync()).Select(row => row.Id).Order());
