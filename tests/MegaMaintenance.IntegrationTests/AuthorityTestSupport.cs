@@ -16,9 +16,9 @@ internal sealed class AuthorityTestStore(RecordAuditTestStore records) : IAsyncD
     internal Guid OrganizationId => Records.OrganizationId;
     internal Guid TerminalId => Records.Installations.TerminalId;
 
-    internal static async Task<AuthorityTestStore> CreateAsync(string validatedConnection, bool migrate = true)
+    internal static async Task<AuthorityTestStore> CreateAsync(string validatedConnection, bool migrate = true, bool identityFirst = false)
     {
-        var store = new AuthorityTestStore(await RecordAuditTestStore.CreateAsync(validatedConnection));
+        var store = new AuthorityTestStore(await RecordAuditTestStore.CreateAsync(validatedConnection, identityFirst: identityFirst));
         if (migrate)
         {
             await store.PrepareExtensionAsync();
