@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using MegaMaintenance.Api.Authorization;
 using MegaMaintenance.Application.Authorization;
+using MegaMaintenance.Domain.Authorization;
 using MegaMaintenance.Domain.Identity;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -156,6 +157,33 @@ public sealed class BusinessAuthorizationTests(IdentityDatabaseFixture database)
         var decision = await services.GetRequiredService<IOperationAuthorizer>().AuthorizeAsync(new AuthorizationRequest(
             new AccountSecurityContext(Guid.NewGuid(), AccountKind.MegaPersonnel, true, true), SyntheticEvidence.Operation, Guid.NewGuid()));
         Assert.False(decision.IsAllowed);
+        // Exercise every stored operation and typed kind against the ACTUAL Production registrations.
+        // These favorable account/session values are synthetic; neither reader is replaced with positive evidence.
+        foreach (var operation in StaticAuthorityPolicy.All)
+            foreach (var accountKind in new[] { AccountKind.Customer, AccountKind.MegaPersonnel })
+                foreach (var resourceKind in Enum.GetValues<AuthorityResourceKind>())
+                {
+                    var id = Guid.NewGuid();
+                    ResourceReference resource = resourceKind switch
+                    {
+                        AuthorityResourceKind.Terminal => new ResourceReference.Terminal(id),
+                        AuthorityResourceKind.Location => new ResourceReference.Location(id),
+                        AuthorityResourceKind.FunctionalPosition => new ResourceReference.FunctionalPosition(id),
+                        AuthorityResourceKind.PhysicalAsset => new ResourceReference.PhysicalAsset(id),
+                        _ => new ResourceReference.AssetInstallation(id)
+                    };
+                    var key = new OperationKey(operation.Key);
+                    var account = new AccountSecurityContext(Guid.NewGuid(), accountKind, true, true);
+                    AuthorizationTarget target = operation.AccessMode == AuthorityAccessMode.Historical
+                        ? new AuthorizationTarget.HistoricalSnapshot(resource, DateTimeOffset.UtcNow.AddMinutes(-1))
+                        : new AuthorizationTarget.Current(resource);
+                    var typed = new TypedAuthorizationRequest(account, Guid.NewGuid(), key, target);
+                    Assert.Null(await services.GetRequiredService<IOperationCatalog>().FindAsync(key));
+                    Assert.Null(await services.GetRequiredService<IAuthorizationEvidenceReader>().ReadTypedAsync(typed));
+                    var authorizer = services.GetRequiredService<IOperationAuthorizer>();
+                    Assert.Equal(AuthorizationReason.UnknownOperation, (await authorizer.AuthorizeTypedAsync(typed)).Reason);
+                    Assert.Equal(AuthorizationReason.UnknownOperation, (await authorizer.AuthorizeAsync(new(account, key, id))).Reason);
+                }
         var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints;
         Assert.Equal(7, endpoints.Count);
         Assert.All(endpoints, endpoint => Assert.Null(endpoint.Metadata.GetMetadata<BusinessOperationMetadata>()));

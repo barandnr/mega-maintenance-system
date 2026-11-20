@@ -29,7 +29,10 @@ public sealed record AuthorizationDecision(AuthorizationOutcome Outcome, Authori
 public sealed record AccountSecurityContext(Guid UserId, AccountKind AccountKind, bool IsActive, bool HasValidSession);
 public sealed record AuthorizationRequest(AccountSecurityContext Account, OperationKey Operation, Guid ResourceId);
 public sealed record OperationDefinition(OperationKey Key, AccountKind AccountKind,
-    ResourceVisibility Visibility, ResourceAccessMode AccessMode);
+    ResourceVisibility Visibility, ResourceAccessMode AccessMode)
+{
+    public TypedOperationMetadata? TypedMetadata { get; init; }
+}
 public sealed record AuthorizationScope(Guid OrganizationId, Guid TerminalId);
 
 // AccessBasisVerified represents a B2-owned proof of current eligibility or historical basis.
@@ -51,8 +54,16 @@ public interface IOperationCatalog
 public interface IAuthorizationEvidenceReader
 {
     Task<AuthorizationEvidence?> ReadAsync(Guid userId, Guid resourceId, CancellationToken cancellationToken = default);
+
+    // No legacy-GUID fallback: implementations must explicitly opt into the typed contract.
+    Task<TypedAuthorizationEvidence?> ReadTypedAsync(TypedAuthorizationRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<TypedAuthorizationEvidence?>(null);
+    }
 }
 public interface IOperationAuthorizer
 {
     Task<AuthorizationDecision> AuthorizeAsync(AuthorizationRequest request, CancellationToken cancellationToken = default);
+    Task<AuthorizationDecision> AuthorizeTypedAsync(TypedAuthorizationRequest request, CancellationToken cancellationToken = default);
 }
