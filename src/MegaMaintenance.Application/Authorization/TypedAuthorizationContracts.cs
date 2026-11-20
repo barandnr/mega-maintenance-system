@@ -53,7 +53,12 @@ public abstract record HistoricalResourceBasis
 }
 
 public sealed record ResolvedAuthorizationResource(AuthorizationTarget Target, Guid TerminalId, ResourceVisibility Visibility,
-    CurrentInstallationEvidence? CurrentInstallation = null, HistoricalResourceBasis? HistoricalBasis = null);
+    CurrentInstallationEvidence? CurrentInstallation = null, HistoricalResourceBasis? HistoricalBasis = null)
+{
+    public ResolvedRecordContext? RecordContext { get; init; }
+    // Observation only, not a lease, commit time, physical event time or an authorization token.
+    public DateTimeOffset? ObservedAtUtc { get; init; }
+}
 
 public abstract record ResourceResolution
 {

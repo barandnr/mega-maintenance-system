@@ -4,6 +4,7 @@ using MegaMaintenance.Api.Authorization;
 using MegaMaintenance.Application.Authorization;
 using MegaMaintenance.Domain.Authorization;
 using MegaMaintenance.Domain.Identity;
+using MegaMaintenance.Infrastructure.Authorization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
@@ -152,6 +153,8 @@ public sealed class BusinessAuthorizationTests(IdentityDatabaseFixture database)
         using var client = factory.CreateClient();
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
+        Assert.Null(services.GetService<IResourceResolver>());
+        Assert.Null(services.GetService<PostgresResourceResolver>());
         Assert.Null(await services.GetRequiredService<IOperationCatalog>().FindAsync(SyntheticEvidence.Operation));
         Assert.Null(await services.GetRequiredService<IAuthorizationEvidenceReader>().ReadAsync(Guid.NewGuid(), Guid.NewGuid()));
         var decision = await services.GetRequiredService<IOperationAuthorizer>().AuthorizeAsync(new AuthorizationRequest(
