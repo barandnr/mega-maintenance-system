@@ -55,6 +55,13 @@ public interface IAuthorizationEvidenceReader
 {
     Task<AuthorizationEvidence?> ReadAsync(Guid userId, Guid resourceId, CancellationToken cancellationToken = default);
 
+    // No producer is registered for inventory authority. Association audit is not relationship proof.
+    Task<InventoryAuthorityEvidence?> ReadInventoryAsync(InventoryAuthorityRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<InventoryAuthorityEvidence?>(null);
+    }
+
     // No legacy-GUID fallback: implementations must explicitly opt into the typed contract.
     Task<TypedAuthorizationEvidence?> ReadTypedAsync(TypedAuthorizationRequest request, CancellationToken cancellationToken = default)
     {

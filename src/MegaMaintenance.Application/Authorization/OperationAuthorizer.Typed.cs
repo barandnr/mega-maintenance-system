@@ -70,16 +70,30 @@ public sealed partial class OperationAuthorizer
         ResolvedAuthorizationResource resource, CompleteAuthorityPath? path, DateTimeOffset now)
     {
         var denied = AuthorizationDecision.Denied(AuthorizationReason.NoMatchingGrant);
+        if (path?.TerminalGrant?.Scope?.TerminalId != resource.TerminalId
+            || !MatchesSelector(path?.PermissionGrant?.Selector, request, operation)) return denied;
+        if (request.Target is AuthorizationTarget.HistoricalSnapshot historical
+            && !MatchesHistoricalBasis(resource.HistoricalBasis, path!.TerminalGrant.Scope, historical.AsOfUtc)) return denied;
+        return EvaluateAuthorityPath(request.Account, operation, path, now,
+            request.Target is AuthorizationTarget.HistoricalSnapshot snapshot ? snapshot.AsOfUtc : null, resource.Visibility);
+    }
+
+    // Shared by single-resource decisions and symbolic inventory row-set compilation. Resource/selector
+    // binding stays with each caller: the inventory binding is enforced by SQL, never a fabricated Found.
+    private static AuthorizationDecision EvaluateAuthorityPath(AccountSecurityContext account, OperationDefinition operation,
+        CompleteAuthorityPath? path, DateTimeOffset now, DateTimeOffset? asOfUtc, ResourceVisibility visibility)
+    {
+        var denied = AuthorizationDecision.Denied(AuthorizationReason.NoMatchingGrant);
         if (path?.TerminalGrant is not { } grant || path.PermissionGrant is not { } permission
-            || grant.Id == Guid.Empty || grant.AccountId != request.Account.UserId || grant.AccountKind != request.Account.AccountKind
-            || BusinessRoles.AccountKindFor(grant.Role) != grant.AccountKind || !StaticAuthorityPolicy.IsEligible(grant.Role, request.Operation.Value)
-            || grant.Scope is not { IsValid: true } scope || scope.TerminalId != resource.TerminalId
+            || grant.Id == Guid.Empty || grant.AccountId != account.UserId || grant.AccountKind != account.AccountKind
+            || BusinessRoles.AccountKindFor(grant.Role) != grant.AccountKind || !StaticAuthorityPolicy.IsEligible(grant.Role, operation.Key.Value)
+            || grant.Scope is not { IsValid: true } scope
             || grant.AccessMode != operation.AccessMode || grant.IsRevoked || !grant.Validity.Contains(now)
-            || permission.Id == Guid.Empty || permission.TerminalGrantId != grant.Id || permission.Operation != request.Operation
-            || permission.IsRevoked || !permission.Validity.Contains(now) || !MatchesSelector(permission.Selector, request, operation))
+            || permission.Id == Guid.Empty || permission.TerminalGrantId != grant.Id || permission.Operation != operation.Key
+            || permission.IsRevoked || !permission.Validity.Contains(now))
             return denied;
 
-        var contextTime = request.Target is AuthorizationTarget.HistoricalSnapshot historical ? historical.AsOfUtc : now;
+        var contextTime = asOfUtc ?? now;
         if (path.Relationship is not { } relationship || relationship.Scope != scope || !relationship.CoveredPeriod.Contains(contextTime))
             return denied;
         if (scope is AuthorityScopeReference.OrganizationTerminal organizationScope)
@@ -95,13 +109,12 @@ public sealed partial class OperationAuthorizer
             if (grant.AccountKind == AccountKind.MegaPersonnel && path.Membership is not null) return denied;
         }
         else if (scope is not AuthorityScopeReference.Terminal || grant.AccountKind != AccountKind.MegaPersonnel
-            || resource.Visibility == ResourceVisibility.OrganizationPrivate || path.Membership is not null || path.Association is not null)
+            || visibility == ResourceVisibility.OrganizationPrivate || path.Membership is not null || path.Association is not null)
             return denied;
 
-        if (request.Target is AuthorizationTarget.HistoricalSnapshot snapshot)
+        if (asOfUtc is { } snapshotTime)
         {
-            if (grant.HistoricalWindow is not { UntilUtc: not null } window || !window.Contains(snapshot.AsOfUtc)
-                || !MatchesHistoricalBasis(resource.HistoricalBasis, scope, snapshot.AsOfUtc))
+            if (grant.HistoricalWindow is not { UntilUtc: not null } window || !window.Contains(snapshotTime))
                 return denied;
         }
         else if (grant.HistoricalWindow is not null) return denied;
@@ -127,25 +140,33 @@ public sealed partial class OperationAuthorizer
     private static bool MatchesTypedMetadata(OperationDefinition operation, AuthorizationTarget target)
     {
         var policy = StaticAuthorityPolicy.Find(operation.Key.Value);
-        if (operation.TypedMetadata is not { } metadata || policy is null || metadata.ResourceKind != target.ResourceKind
+        if (!IsKnownTypedOperation(operation, target.ResourceKind)) return false;
+        var metadata = operation.TypedMetadata!;
+        return target switch
+        {
+            AuthorizationTarget.Current => metadata.TargetKind == AuthorizationTargetKind.Current && operation.AccessMode == ResourceAccessMode.Current
+                && policy!.TargetBinding is AuthorityTargetBinding.SingleRecord or AuthorityTargetBinding.TerminalControl,
+            AuthorizationTarget.HistoricalSnapshot => metadata.TargetKind == AuthorizationTargetKind.HistoricalSnapshot
+                && operation.AccessMode == ResourceAccessMode.Historical && policy!.Projection == AuthorityProjection.HistoricalInventorySnapshot
+                && policy.TargetBinding == AuthorityTargetBinding.SingleRecord,
+            AuthorizationTarget.CollectionTarget => metadata.TargetKind == AuthorizationTargetKind.Collection
+                && operation.AccessMode == ResourceAccessMode.Current && policy!.Projection == AuthorityProjection.CurrentInventory
+                && policy.TargetBinding == AuthorityTargetBinding.SingleRecord,
+            AuthorizationTarget.ParentCreate => metadata.TargetKind == AuthorizationTargetKind.ParentCreate
+                && operation.AccessMode == ResourceAccessMode.Current && policy!.TargetBinding == AuthorityTargetBinding.ParentCreate,
+            _ => false
+        };
+    }
+
+    private static bool IsKnownTypedOperation(OperationDefinition operation, AuthorityResourceKind resourceKind)
+    {
+        var policy = StaticAuthorityPolicy.Find(operation.Key.Value);
+        if (operation.TypedMetadata is not { } metadata || policy is null || metadata.ResourceKind != resourceKind
             || !policy.ResourceKinds.Contains(metadata.ResourceKind) || policy.AccountKind != operation.AccountKind
             || (int)policy.AccessMode != (int)operation.AccessMode || (int)policy.Visibility != (int)operation.Visibility
             || policy.Projection != metadata.Projection)
             return false;
-        return target switch
-        {
-            AuthorizationTarget.Current => metadata.TargetKind == AuthorizationTargetKind.Current && operation.AccessMode == ResourceAccessMode.Current
-                && policy.TargetBinding is AuthorityTargetBinding.SingleRecord or AuthorityTargetBinding.TerminalControl,
-            AuthorizationTarget.HistoricalSnapshot => metadata.TargetKind == AuthorizationTargetKind.HistoricalSnapshot
-                && operation.AccessMode == ResourceAccessMode.Historical && policy.Projection == AuthorityProjection.HistoricalInventorySnapshot
-                && policy.TargetBinding == AuthorityTargetBinding.SingleRecord,
-            AuthorizationTarget.CollectionTarget => metadata.TargetKind == AuthorizationTargetKind.Collection
-                && operation.AccessMode == ResourceAccessMode.Current && policy.Projection == AuthorityProjection.CurrentInventory
-                && policy.TargetBinding == AuthorityTargetBinding.SingleRecord,
-            AuthorizationTarget.ParentCreate => metadata.TargetKind == AuthorizationTargetKind.ParentCreate
-                && operation.AccessMode == ResourceAccessMode.Current && policy.TargetBinding == AuthorityTargetBinding.ParentCreate,
-            _ => false
-        };
+        return true;
     }
 
     private static bool MatchesTerminal(AuthorizationTarget target, Guid terminalId) => ReferenceFor(target) switch

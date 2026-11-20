@@ -155,6 +155,9 @@ public sealed class BusinessAuthorizationTests(IdentityDatabaseFixture database)
         var services = scope.ServiceProvider;
         Assert.Null(services.GetService<IResourceResolver>());
         Assert.Null(services.GetService<PostgresResourceResolver>());
+        Assert.Null(services.GetService<IInventoryQueries>());
+        Assert.Null(services.GetService<IInventoryQueryPlanner>());
+        Assert.Null(services.GetService<PostgresScopedInventoryQueries>());
         Assert.Null(await services.GetRequiredService<IOperationCatalog>().FindAsync(SyntheticEvidence.Operation));
         Assert.Null(await services.GetRequiredService<IAuthorizationEvidenceReader>().ReadAsync(Guid.NewGuid(), Guid.NewGuid()));
         var decision = await services.GetRequiredService<IOperationAuthorizer>().AuthorizeAsync(new AuthorizationRequest(
@@ -184,6 +187,11 @@ public sealed class BusinessAuthorizationTests(IdentityDatabaseFixture database)
                     Assert.Null(await services.GetRequiredService<IOperationCatalog>().FindAsync(key));
                     Assert.Null(await services.GetRequiredService<IAuthorizationEvidenceReader>().ReadTypedAsync(typed));
                     var authorizer = services.GetRequiredService<IOperationAuthorizer>();
+                    var inventoryRequest = new InventoryQueryRequest(account, Guid.NewGuid(), key, InventoryReadKind.List, new());
+                    Assert.Null(await services.GetRequiredService<IAuthorizationEvidenceReader>().ReadInventoryAsync(
+                        new(account, inventoryRequest.SessionId, key, null, null)));
+                    Assert.Equal(AuthorizationReason.UnknownOperation,
+                        (await ((IInventoryQueryPlanner)authorizer).PlanInventoryAsync(inventoryRequest, DateTimeOffset.UtcNow)).Decision.Reason);
                     Assert.Equal(AuthorizationReason.UnknownOperation, (await authorizer.AuthorizeTypedAsync(typed)).Reason);
                     Assert.Equal(AuthorizationReason.UnknownOperation, (await authorizer.AuthorizeAsync(new(account, key, id))).Reason);
                 }
