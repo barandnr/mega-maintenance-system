@@ -25,14 +25,24 @@ internal sealed class RecordAuditTestStore(InstallationTestStore installations) 
     internal Guid PositionId { get; private set; }
     internal Guid InstallationId { get; private set; }
 
-    internal static async Task<RecordAuditTestStore> CreateAsync(string validatedConnection, bool migrate = true)
+    internal static async Task<RecordAuditTestStore> CreateAsync(string validatedConnection, bool migrate = true, bool identityFirst = false)
     {
-        var store = new RecordAuditTestStore(await InstallationTestStore.CreateAsync(validatedConnection, isolated: true));
+        if (identityFirst)
+        {
+            validatedConnection = await HistoryTestSupport.CreateDatabaseAsync(validatedConnection);
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddIdentityStorage(validatedConnection);
+            await using var provider = services.BuildServiceProvider();
+            await using var identityFirstScope = provider.CreateAsyncScope();
+            await identityFirstScope.ServiceProvider.GetRequiredService<IdentityStorageContext>().Database.MigrateAsync();
+        }
+        var store = new RecordAuditTestStore(await InstallationTestStore.CreateAsync(validatedConnection, isolated: !identityFirst));
         store.PositionId = await store.Installations.Positions.InsertAsync();
         store.InstallationId = await store.Installations.InstallAsync(position: store.PositionId);
         await using var scope = store.Factory.Services.CreateAsyncScope();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityStorageContext>();
-        await identity.Database.MigrateAsync();
+        if (!identityFirst) await identity.Database.MigrateAsync();
         await HistoryTestEnvironment.GrantApiIdentityAsync(store.ConnectionString);
         var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         maintenance.Organizations.Add(Organization.Create(store.OrganizationId, "Synthetic legacy organization", TimeProvider.System));
