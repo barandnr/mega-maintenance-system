@@ -24,14 +24,14 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
     private static readonly string[] ExpandedMaintenanceTables =
     [
         "AccountOrganizationMemberships", "AccountPermissionGrants", "AccountTerminalGrants", "AssetInstallations", "AuditEvents",
-        "FunctionalPositionRevisions", "FunctionalPositions", "LocationChangeSets", "LocationRevisions", "Locations",
+        "FunctionalPositionRevisions", "FunctionalPositions", "InventoryReadAuditDetails", "LocationChangeSets", "LocationRevisions", "Locations",
         "Organizations", "OrganizationTerminalAssociations", "PhysicalAssets", "RecordResponsibilities", "TerminalLocationHistoryHeads", "Terminals"
     ];
     private static readonly string[] MaintenanceMigrations = ["20261116115544_InitialMaintenanceCore", "20261116132335_AddTerminalLocations", "20261117053448_AddLocationHistory", "20261117072527_AddPhysicalAssetIdentity", "20261117084707_AddFunctionalPositionRevisions", InstallationTestStore.Migration];
     private static readonly string[] MaintenanceMigrationsAfterInstallation =
     [
         RecordAuditTestStore.Migration, RecordAuditTestStore.RuntimeMigration, RecordAuditTestStore.MembershipMigration,
-        AuthorityTestStore.Migration, AuthorizationLockMigrationTestStore.MigrationId
+        AuthorityTestStore.Migration, AuthorizationLockMigrationTestStore.MigrationId, InventoryReadAuditMigrationTestStore.MigrationId
     ];
 
     public static IEnumerable<object[]> BlankNames()
