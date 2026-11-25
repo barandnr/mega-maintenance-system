@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using MegaMaintenance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -98,14 +99,19 @@ internal sealed class AuthorizationLockMigrationTestStore(AuthorityTestStore aut
 
     internal static async Task ExecuteOperatorFileAsync(NpgsqlConnection connection, string fileName)
     {
-        await HistoryTestSupport.ExecuteAsync(connection, await ReadOperatorFileAsync(fileName));
-    }
-
-    internal static Task<string> ReadOperatorFileAsync(string fileName)
-    {
         var repository = typeof(AuthorizationLockMigrationTestStore).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "RepositoryRoot").Value!;
-        return File.ReadAllTextAsync(Path.Combine(repository, "ops", "postgresql", fileName));
+        var directory = Path.Combine(repository, "ops", "postgresql");
+        var sql = new StringBuilder();
+        // The integration host runs the actual operator transaction through Npgsql.
+        foreach (var line in await File.ReadAllLinesAsync(Path.Combine(directory, fileName)))
+        {
+            if (line.StartsWith("\\ir ", StringComparison.Ordinal))
+                sql.AppendLine(await File.ReadAllTextAsync(Path.Combine(directory, line[4..])));
+            else if (!string.Equals(line, "\\set ON_ERROR_STOP on", StringComparison.Ordinal))
+                sql.AppendLine(line);
+        }
+        await HistoryTestSupport.ExecuteAsync(connection, sql.ToString());
     }
 
     public ValueTask DisposeAsync() => Authority.DisposeAsync();

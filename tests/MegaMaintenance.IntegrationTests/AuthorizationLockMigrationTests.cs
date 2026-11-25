@@ -519,15 +519,9 @@ public sealed class AuthorizationLockMigrationTests(IdentityDatabaseFixture data
 
     private static async Task VerifyCatalogAsync(NpgsqlConnection owner)
     {
-        // Resolve the two psql directives for integration hosts without the psql client.
-        // The remaining SQL is the actual operator history and read-only catalog transaction.
-        var wrapper = await ReadOperatorFileAsync("verify-authorization-lock-migration.sql");
-        var catalog = await ReadOperatorFileAsync("authorization-lock-catalog.sql");
-        var sql = wrapper.Replace("\\set ON_ERROR_STOP on", "", StringComparison.Ordinal)
-            .Replace("\\ir authorization-lock-catalog.sql", catalog, StringComparison.Ordinal);
         try
         {
-            await HistoryTestSupport.ExecuteAsync(owner, sql);
+            await ExecuteOperatorFileAsync(owner, "verify-authorization-lock-migration.sql");
         }
         catch (PostgresException)
         {
