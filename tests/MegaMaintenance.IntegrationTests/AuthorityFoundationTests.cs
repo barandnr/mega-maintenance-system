@@ -21,7 +21,7 @@ public sealed class AuthorityFoundationTests(IdentityDatabaseFixture database)
         await using var scope = store.Records.Factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         Assert.False(context.Database.HasPendingModelChanges());
-        Assert.Empty(await context.Database.GetPendingMigrationsAsync());
+        Assert.Equal([AuthorizationLockMigrationTestStore.MigrationId], await context.Database.GetPendingMigrationsAsync());
         var association = await context.OrganizationTerminalAssociations.SingleAsync();
         Assert.Equal(id, association.Id);
         Assert.Null(association.ValidUntilUtc);
