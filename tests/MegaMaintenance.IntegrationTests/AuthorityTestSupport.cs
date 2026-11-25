@@ -2,7 +2,8 @@ using System.Reflection;
 using MegaMaintenance.Application.Identity;
 using MegaMaintenance.Domain.Identity;
 using MegaMaintenance.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -39,7 +40,7 @@ internal sealed class AuthorityTestStore(RecordAuditTestStore records) : IAsyncD
     internal async Task MigrateAsync()
     {
         await using var scope = Records.Factory.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<MaintenanceContext>().GetService<IMigrator>().MigrateAsync(Migration);
     }
 
     internal Task<NpgsqlConnection> OpenAsync() => Records.OpenAsync();

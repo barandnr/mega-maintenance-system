@@ -28,6 +28,11 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
         "Organizations", "OrganizationTerminalAssociations", "PhysicalAssets", "RecordResponsibilities", "TerminalLocationHistoryHeads", "Terminals"
     ];
     private static readonly string[] MaintenanceMigrations = ["20261116115544_InitialMaintenanceCore", "20261116132335_AddTerminalLocations", "20261117053448_AddLocationHistory", "20261117072527_AddPhysicalAssetIdentity", "20261117084707_AddFunctionalPositionRevisions", InstallationTestStore.Migration];
+    private static readonly string[] MaintenanceMigrationsAfterInstallation =
+    [
+        RecordAuditTestStore.Migration, RecordAuditTestStore.RuntimeMigration, RecordAuditTestStore.MembershipMigration,
+        AuthorityTestStore.Migration, AuthorizationLockMigrationTestStore.MigrationId
+    ];
 
     public static IEnumerable<object[]> BlankNames()
     {
@@ -68,7 +73,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
         Assert.False(identity.Database.HasPendingModelChanges());
         Assert.False(maintenance.Database.HasPendingModelChanges());
         Assert.Empty(await identity.Database.GetPendingMigrationsAsync());
-        Assert.Equal([RecordAuditTestStore.Migration, RecordAuditTestStore.RuntimeMigration, RecordAuditTestStore.MembershipMigration, AuthorityTestStore.Migration], await maintenance.Database.GetPendingMigrationsAsync());
+        Assert.Equal(MaintenanceMigrationsAfterInstallation, await maintenance.Database.GetPendingMigrationsAsync());
 
         var tables = await QueryStrings(connectionString,
             "SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN ('public', 'maintenance') ORDER BY 1");
@@ -168,7 +173,7 @@ public sealed class MaintenanceCoreTests(IdentityDatabaseFixture database)
             Assert.Equal("timestamp with time zone", entity.FindProperty("CreatedAtUtc")!.GetColumnType());
         });
         var migrations = context.GetService<IMigrationsAssembly>();
-        Assert.Equal(MaintenanceMigrations.Append(RecordAuditTestStore.Migration).Append(RecordAuditTestStore.RuntimeMigration).Append(RecordAuditTestStore.MembershipMigration).Append(AuthorityTestStore.Migration), migrations.Migrations.Keys);
+        Assert.Equal(MaintenanceMigrations.Concat(MaintenanceMigrationsAfterInstallation), migrations.Migrations.Keys);
         var migration = migrations.CreateMigration(migrations.Migrations[MaintenanceMigrations[0]], context.Database.ProviderName!);
         Assert.Equal("maintenance", Assert.Single(migration.UpOperations.OfType<EnsureSchemaOperation>()).Name);
         Assert.Equal(3, migration.UpOperations.Count);
