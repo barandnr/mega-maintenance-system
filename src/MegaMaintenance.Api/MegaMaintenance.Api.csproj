@@ -3,6 +3,7 @@
     <UserSecretsId>MegaMaintenance.Api-local-development</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="MegaMaintenance.UnitTests" />
     <ProjectReference Include="../MegaMaintenance.Application/MegaMaintenance.Application.csproj" />
     <ProjectReference Include="../MegaMaintenance.Infrastructure/MegaMaintenance.Infrastructure.csproj" />
   </ItemGroup>
