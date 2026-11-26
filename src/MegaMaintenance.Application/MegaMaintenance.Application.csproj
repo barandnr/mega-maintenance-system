@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../MegaMaintenance.Domain/MegaMaintenance.Domain.csproj" />
+    <InternalsVisibleTo Include="MegaMaintenance.Api" />
+    <InternalsVisibleTo Include="MegaMaintenance.UnitTests" />
   </ItemGroup>
 </Project>

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 
 namespace MegaMaintenance.Api.Authentication;
 
-internal sealed class SessionCookieEvents(IAuthenticationSessions sessions) : CookieAuthenticationEvents
+internal sealed partial class SessionCookieEvents(IAuthenticationSessions sessions) : CookieAuthenticationEvents
 {
     internal const string Scheme = "MegaSession";
     internal const string SessionClaim = "mega:session";
@@ -13,21 +13,32 @@ internal sealed class SessionCookieEvents(IAuthenticationSessions sessions) : Co
 
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
-        // Health checks remain independent of the database and never renew idle expiry.
-        if (context.Request.Path.StartsWithSegments("/api/health"))
+        var http = context.HttpContext;
+        var validationCompleted = false;
+        try
         {
-            context.RejectPrincipal();
-            return;
+            // Health checks remain independent of the database and never renew idle expiry.
+            if (context.Request.Path.StartsWithSegments("/api/health")
+                || !context.Request.IsHttps || !TryIds(context.Principal, out var userId, out var sessionId))
+            {
+                context.RejectPrincipal();
+                return;
+            }
+            // No periodic Identity validator or principal factory can replace this every-request chain.
+            var user = await sessions.ValidateAsync(userId, sessionId, false, http.RequestAborted);
+            if (user is null)
+            {
+                context.RejectPrincipal();
+                return;
+            }
+            RecordValidatedSession(context, user, userId, sessionId);
+            validationCompleted = true;
         }
-        if (!context.Request.IsHttps || !TryIds(context.Principal, out var userId, out var sessionId))
+        finally
         {
-            context.RejectPrincipal();
-            return;
+            if (!validationCompleted)
+                InvalidateTrustedActor(http);
         }
-        var user = await sessions.ValidateAsync(userId, sessionId, false, context.HttpContext.RequestAborted);
-        if (user is null) context.RejectPrincipal();
-        else context.HttpContext.Items[UserItem] = user;
-        // No periodic Identity validator or principal factory can replace this every-request chain.
     }
 
     internal static bool TryIds(ClaimsPrincipal? principal, out Guid userId, out Guid sessionId)

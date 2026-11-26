@@ -158,6 +158,9 @@ public sealed class BusinessAuthorizationTests(IdentityDatabaseFixture database)
         Assert.Null(services.GetService<IInventoryQueries>());
         Assert.Null(services.GetService<IInventoryQueryPlanner>());
         Assert.Null(services.GetService<PostgresScopedInventoryQueries>());
+        var proofType = typeof(BusinessAccessAuthorization).Assembly.GetType(
+            "MegaMaintenance.Api.Authorization.Proof.InventoryProofIssuance", throwOnError: true)!;
+        Assert.Null(services.GetService(proofType));
         Assert.Null(await services.GetRequiredService<IOperationCatalog>().FindAsync(SyntheticEvidence.Operation));
         Assert.Null(await services.GetRequiredService<IAuthorizationEvidenceReader>().ReadAsync(Guid.NewGuid(), Guid.NewGuid()));
         var decision = await services.GetRequiredService<IOperationAuthorizer>().AuthorizeAsync(new AuthorizationRequest(

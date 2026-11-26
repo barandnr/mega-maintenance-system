@@ -313,6 +313,13 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "megamaintenance.api": {
+        "type": "Project",
+        "dependencies": {
+          "MegaMaintenance.Application": "[1.0.0, )",
+          "MegaMaintenance.Infrastructure": "[1.0.0, )"
+        }
+      },
       "megamaintenance.application": {
         "type": "Project",
         "dependencies": {
