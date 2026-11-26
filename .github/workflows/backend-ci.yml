@@ -47,8 +47,8 @@ jobs:
       - name: Prepare trusted HTTPS and Chromium authentication tests
         run: |
           cd frontend
-          npm ci
-          npx playwright install --with-deps chromium
+          npm ci --ignore-scripts
+          node node_modules/@playwright/test/cli.js install --with-deps chromium
           sudo apt-get install -y libnss3-tools
           mkdir -p "$HOME/.pki/nssdb"
           certutil -N --empty-password -d "sql:$HOME/.pki/nssdb"

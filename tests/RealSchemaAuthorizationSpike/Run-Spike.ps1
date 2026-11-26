@@ -21,73 +21,29 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-function Invoke-Checked([string]$Program, [string[]]$Arguments) {
-    & $Program @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$(Split-Path -Leaf $Program) exited $LASTEXITCODE." }
-}
+. (Join-Path $PSScriptRoot '../Shared/SpikePostgres.ps1')
 
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
-$runId = [Guid]::NewGuid().ToString('N')
-$run = Join-Path $root "artifacts/c1-c1c-$runId"
-$data = Join-Path $run 'data'
-$log = Join-Path $run 'postgres.log'
 $admin = 'mega_history_test_admin'
 $db = 'mega_c1_c1c_tests'
-$started = $false
-$previous = @{}
-$names = @('MEGA_TEST_POSTGRES_CONNECTION', 'MEGA_TEST_HISTORY_ADMIN_CONNECTION', 'MEGA_TEST_HISTORY_ISOLATED_CLUSTER')
-foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
-
-$postgres = Join-Path $PostgresBin 'postgres.exe'
-$version = & $postgres --version
-if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '\) 18\.') { throw 'A PostgreSQL 18 installation is required.' }
-
-New-Item -ItemType Directory -Path $run | Out-Null
+$previous = Save-SpikeEnvironment @('MEGA_TEST_POSTGRES_CONNECTION', 'MEGA_TEST_HISTORY_ADMIN_CONNECTION', 'MEGA_TEST_HISTORY_ISOLATED_CLUSTER')
+Assert-SpikePostgres18 $PostgresBin
+$run = New-SpikePostgresRun -Profile 'c1-c1c' -PostgresBin $PostgresBin
 try {
     # The existing test fixture uses separate passwordless principals on a fresh, loopback-only cluster.
     Invoke-Checked (Join-Path $PostgresBin 'initdb.exe') @(
-        '-D', $data, '-U', $admin, '--auth=trust', '--encoding=UTF8', '--locale=C', '--no-instructions')
-
-    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-    try {
-        $listener.Start()
-        $port = $listener.LocalEndpoint.Port
-    } finally {
-        $listener.Stop()
-    }
-    Add-Content -LiteralPath (Join-Path $data 'postgresql.conf') -Encoding ASCII -Value @"
-
-listen_addresses='127.0.0.1'
-port=$port
-max_connections=100
-log_statement='none'
-log_min_error_statement='panic'
-log_parameter_max_length=0
-log_parameter_max_length_on_error=0
-"@
-
-    $pgCtl = Join-Path $PostgresBin 'pg_ctl.exe'
-    $startArgs = @('-D', ('"{0}"' -f $data), '-l', ('"{0}"' -f $log), '-w', 'start')
-    $start = Start-Process -FilePath $pgCtl -ArgumentList $startArgs -WindowStyle Hidden -PassThru
-    $start.WaitForExit()
-    if ($start.ExitCode -ne 0) { throw "Isolated PostgreSQL startup failed. See $log." }
-    $started = $true
-
-    Invoke-Checked (Join-Path $PostgresBin 'createdb.exe') @('-h', '127.0.0.1', '-p', "$port", '-U', $admin, $db)
-    Invoke-Checked (Join-Path $PostgresBin 'psql.exe') @(
-        '-X', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', "$port", '-U', $admin, '-d', $db,
-        '-c', 'SELECT version();')
-    $env:MEGA_TEST_POSTGRES_CONNECTION = "Host=127.0.0.1;Port=$port;Database=$db;Username=mega_tests;SSL Mode=Disable"
-    $env:MEGA_TEST_HISTORY_ADMIN_CONNECTION = "Host=127.0.0.1;Port=$port;Database=$db;Username=$admin;SSL Mode=Disable"
+        '-D', $run.Data, '-U', $admin, '--auth=trust', '--encoding=UTF8', '--locale=C', '--no-instructions')
+    Start-SpikePostgres $run -MaxConnections 100 -SuppressErrorStatements
+    Initialize-SpikePostgresDatabase $run $admin $db 'SELECT version();'
+    $env:MEGA_TEST_POSTGRES_CONNECTION = "Host=127.0.0.1;Port=$($run.Port);Database=$db;Username=mega_tests;SSL Mode=Disable"
+    $env:MEGA_TEST_HISTORY_ADMIN_CONNECTION = "Host=127.0.0.1;Port=$($run.Port);Database=$db;Username=$admin;SSL Mode=Disable"
     $env:MEGA_TEST_HISTORY_ISOLATED_CLUSTER = 'location-history-synthetic-only'
 
-    Write-Output "Isolated PostgreSQL 18 loopback test database. Artifacts: $run"
+    Write-Output "Isolated PostgreSQL 18 loopback test database. Artifacts: $($run.Directory)"
     Invoke-Checked 'dotnet' @('test', (Join-Path $root 'tests/MegaMaintenance.IntegrationTests'), '-c', 'Release',
-        '--filter', $Filter, '--results-directory', (Join-Path $run 'results'),
+        '--filter', $Filter, '--results-directory', (Join-Path $run.Directory 'results'),
         '--logger', 'trx;LogFileName=spike.trx', '--logger', 'console;verbosity=detailed')
 } finally {
-    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
-    if ($started) {
-        Invoke-Checked (Join-Path $PostgresBin 'pg_ctl.exe') @('-D', $data, '-m', 'fast', '-w', '-t', '180', 'stop')
-    }
+    Restore-SpikeEnvironment $previous
+    Stop-SpikePostgres $run -TimeoutSeconds 180
 }
