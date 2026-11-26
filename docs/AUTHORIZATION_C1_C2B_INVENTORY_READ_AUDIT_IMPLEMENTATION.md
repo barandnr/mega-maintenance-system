@@ -1,6 +1,6 @@
 # C1-C.2b — İzole korumalı InventoryRead audit uygulaması
 
-Başlangıç `fbed8c634074d11e5f14c81ab12a0f4a401cf9f7`, PR #35 merge commit'i ve doğrulanan GitHub main. Dal `feature/c1-c2b-protected-inventory-read-audit`. Ayrı worktree kullanıldı. PostgreSQL 18.7, .NET 10, EF Core 10.0.15 ve Npgsql/provider 10.0.3. [Onaylı tasarım ve T01–T36](AUTHORIZATION_C1_C2B_INVENTORY_READ_AUDIT_DESIGN.md) · [PR #35](https://github.com/barandnr/mega-maintenance-system/pull/35)
+Başlangıç `fbed8c634074d11e5f14c81ab12a0f4a401cf9f7`, PR #35 merge commit'i ve doğrulanan GitHub main. Dal `feature/c1-c2b-protected-inventory-read-audit`. Ayrı worktree kullanıldı. [Draft PR #36](https://github.com/barandnr/mega-maintenance-system/pull/36) · [Uygulama kaynak commit'i](https://github.com/barandnr/mega-maintenance-system/commit/048a11678264822a8776ab1ff051d55dd9efc673) PostgreSQL 18.7, .NET 10, EF Core 10.0.15 ve Npgsql/provider 10.0.3. [Onaylı tasarım ve T01–T36](AUTHORIZATION_C1_C2B_INVENTORY_READ_AUDIT_DESIGN.md) · [PR #35](https://github.com/barandnr/mega-maintenance-system/pull/35)
 
 ## Gerçek şema ve guard
 
@@ -109,3 +109,34 @@ psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 54797 -d $target -U mega_tests -f ops
 1. Gerçek signer/key, bağlanan gerçek A2 contract ve hosting sınırı ayrı onaylanır. Commit acknowledgement ve deadline uygulama sözleşmesi ayrı ölçülür.
 2. Gerçek ticari kaynak, doğrulayıcı rolü ve source-chain onaylandıktan sonra C2a kilit sırasıyla birleşik C1-C UOW, gerçek revoke yarışları ve B3 projection varyantları sınanır.
 3. Production aktivasyon kararı ayrı ele alınır. Retention, purge, denetçi erişimi, hedef veritabanı ve kapasite için kullanıcı onayı gerekir.
+
+
+## Koşu geçmişi ve ham kanıtlar
+
+| Deneme | Gerçek sonuç | Ham log |
+| --- | --- | --- |
+| Red metadata | 1 test başarısız. C2b migration ve receipt henüz yoktu. Metadata testinin yeşil koşusu 1/1, exit 0. | `artifacts/c2b-test-first-red.log` ve `artifacts/c2b-test-first-green.log` |
+| İlk native migration provaları | Katalog SQL'indeki CASE parse hatası `42601`, testin legacy association zaman damgasında guard reddi `23514`, hazırlık sırasındaki C# derleme hataları. Düzeltmelerden sonra migration history, atomik rollback ve retry kontrolleri geçti. | `artifacts/c2b-migration-smoke.log`, `artifacts/c2b-migration-smoke-retry.log`, `artifacts/c2b-acceptance-first.log` |
+| İlk birleşik native koşu | 34 geçti, 34 başarısız. 31 vakada test-only sorgudaki PL/pgSQL ad çakışması `42702`, 3 vakada buna bağlı COMMIT hook timeout. Sunucu kapandı, runner exit 1. | `artifacts/c2b-acceptance-20261125.log` |
+| Örtüşen yeniden deneme | Windows testhost Release dosya kilidi `MSB3027/MSB3021`. Test başlamadı. Sunucu kapandı, runner exit 1. | `artifacts/c2b-acceptance-recheck-20261125.log` |
+| Düzeltme sonrası hedefli prova | 13 geçti, 0 başarısız, 0 atlanan. Dört List/Count sonucu, sekiz atomicity fault ve rollback command tag. PostgreSQL 18.7 kapanışı dahil runner exit 0. Test edilen 23 kaynak dosyasının SHA-256 değeri uygulama commit'iyle eşleşti. | `artifacts/c2b-acceptance-fixed-20261125.log` |
+| Yerel format ve patch | `dotnet format MegaMaintenance.sln --verify-no-changes --no-restore` ve `git diff --cached --check` exit 0. Uygulama commit'i ile başlangıç main arasında `git diff --check` de exit 0. | `artifacts/c2b-format-and-diff.log` |
+
+Yukarıdaki yerel test yolları, PostgreSQL operatör provası hariç, bu dalın ayrı worktree köküne göredir. Runner logu exact filtreyi, çalıştırılan kaynakların SHA-256 değerlerini ve gerçek exit code'u içerir. SQLSTATE beklenen negatif testler bağımsız observer ile commit durumunu doğrular.
+
+
+## Doğrulanan kabul ve kalite kapıları
+
+**PASS — ISOLATED AUDIT.** PostgreSQL 18.7, geçerli sentetik guarded query sonucu için gerçek kind 17 ve tek typed receipt çiftini aynı transaction'da commit etti. Sıfır sonuçta da audit oluştu. Yetkisiz principal, yanlış actor/session/scope, replay, eksik ya da uyumsuz çift ve başarısız COMMIT korunan uygulama yayını üretmedi. Gerçek G zinciri ve production kabulü açıktır.
+
+| Kontrol | Ölçülen sonuç | Kanıt |
+| --- | --- | --- |
+| PostgreSQL 18.7 hedefli tam filtre | 68 geçti, 0 başarısız, 0 atlanan. 53 capability, 13 migration/ACL, 1 migration metadata, 1 Production host. Sunucu kapanışı dahil exit 0. | `artifacts/c2b-acceptance-final-20261125.log`. `artifacts/c1-c1c-a84cc53daea34123af21899da60255cf/results/spike.trx`. |
+| Backend kalite kapısı | `./scripts/Test-Backend.ps1`, GitHub Ubuntu ve PostgreSQL 18.7 ile exit 0. 584 unit, 1.108 integration, 9 coverage gate regresyonu. 0 başarısız, 0 atlanan. Build 0 uyarı, 0 hata. | [Backend ham job logu](https://github.com/barandnr/mega-maintenance-system/actions/runs/45626635639/job/139248467837) · [TRX ve Cobertura](https://github.com/barandnr/mega-maintenance-system/actions/runs/45626635639) |
+| Backend satır kapsamı | %99,60 (13.472/13.526, eşik %81). Domain %99,37, Application %99,45, Infrastructure %99,64, API %97,94. | `backend-test-results` içindeki `artifacts/test-runs/36ae5c8a-2e37-4708-8c83-8adcfabde1f0/coverage-summary.txt`. |
+| Frontend CI | 32 bileşen ve 14 Chromium testi geçti. Coverage satır %97,70, dal %96,29. | [Frontend ham job logu](https://github.com/barandnr/mega-maintenance-system/actions/runs/45626635672/job/139248467640) |
+| SonarCloud | Quality Gate başarı. Yeni kod tekrarı %0,0, yeni kod coverage metriği %0,0, 0 security hotspot ve 15 yeni issue. Coverage kapısı ayrıca backend'in Cobertura ölçümüne göre çalıştı. | [SonarCloud PR analizi](https://sonarcloud.io/dashboard?id=barandnr_mega-maintenance-system&pullRequest=36) |
+
+Bu sonuçlar uygulama kaynak commit'i `048a11678264822a8776ab1ff051d55dd9efc673` için. GitHub'ın geçici merge checkout'u `2a1c616a4545c68c6be80ad904dac6111884a92e`. Rapor güncellemesinden sonraki dal HEAD'i ve o HEAD'e ait kalite kapıları PR üzerinde görülebilir. [Güncel Draft PR kontrolleri](https://github.com/barandnr/mega-maintenance-system/pull/36/checks)
+
+Tam backend kapısı C2a migration/ACL ve gerçek lock race, C1-C.1d korumalı audit, C1-A authority/association, B2.7 legacy mutation/audit, A2 session/security ve Production host regresyonlarını içerdi. T19'un ortak revoke/read UOW'su G aşamasında. T30'daki provider history lock timeout regresyonu mevcut C2a testiyle yürütüldü, yeni C2b timeout oturumu ayrıca çalıştırılmadı. T33 tam B3 projection ve T35 gerçek birleşik lock/expiry sınırı sonraki entegrasyona açık. Yerel tam backend kalite kapısının tekrarı yapılmadı, tam komut GitHub'daki izole PostgreSQL işinde çalıştı.
