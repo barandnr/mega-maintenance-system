@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="../../ops/postgresql/authorization-lock-catalog.sql" LogicalName="AuthorizationLockCatalog.sql" />
+    <EmbeddedResource Include="../../ops/postgresql/inventory-read-audit-isolated-target.sql" LogicalName="InventoryReadAuditIsolatedTarget.sql" />
+    <EmbeddedResource Include="../../ops/postgresql/inventory-read-audit-preflight.sql" LogicalName="InventoryReadAuditPreflight.sql" />
+    <EmbeddedResource Include="../../ops/postgresql/inventory-read-audit-install.sql" LogicalName="InventoryReadAuditInstall.sql" />
+    <EmbeddedResource Include="../../ops/postgresql/inventory-read-audit-catalog.sql" LogicalName="InventoryReadAuditCatalog.sql" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />

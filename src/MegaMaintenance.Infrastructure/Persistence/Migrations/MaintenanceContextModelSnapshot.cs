@@ -692,6 +692,78 @@ namespace MegaMaintenance.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MegaMaintenance.Infrastructure.Persistence.InventoryReadAuditDetail", b =>
+                {
+                    b.Property<Guid>("AuditEventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<short>("AccessMode")
+                        .HasColumnType("smallint");
+
+                    b.Property<Guid>("ActorAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorValidationEventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AsOfUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("BindingDigest")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<ulong>("DatabaseTransactionId")
+                        .HasColumnType("xid8");
+
+                    b.Property<DateTime>("ObservedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<short>("OperationCode")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("PolicyVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<short>("ProjectionCode")
+                        .HasColumnType("smallint");
+
+                    b.Property<short>("ReadKind")
+                        .HasColumnType("smallint");
+
+                    b.Property<long>("ResultCount")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("ScopeAssociationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ScopeOrganizationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ScopeTerminalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<short>("TargetKind")
+                        .HasColumnType("smallint");
+
+                    b.Property<Guid?>("TargetResourceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AuditEventId")
+                        .HasName("PK_InventoryReadAuditDetails");
+
+                    b.HasAlternateKey("ActorValidationEventId")
+                        .HasName("UX_InventoryReadAuditDetails_ActorValidationEventId");
+
+                    b.HasAlternateKey("CorrelationId")
+                        .HasName("UX_InventoryReadAuditDetails_CorrelationId");
+
+                    b.ToTable("InventoryReadAuditDetails", "maintenance");
+                });
+
             modelBuilder.Entity("MegaMaintenance.Infrastructure.Persistence.LocationChangeSet", b =>
                 {
                     b.Property<Guid>("TerminalId")

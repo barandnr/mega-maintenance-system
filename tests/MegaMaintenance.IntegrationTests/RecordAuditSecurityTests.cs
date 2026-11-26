@@ -143,7 +143,7 @@ public sealed class RecordAuditSecurityTests(IdentityDatabaseFixture database)
         Assert.DoesNotContain("Synthetic legacy organization", json, StringComparison.Ordinal);
         Assert.Null(await services.GetRequiredService<IOperationCatalog>().FindAsync(new("audit.read")));
         Assert.Null(await services.GetRequiredService<IAuthorizationEvidenceReader>().ReadAsync(store.Session.User.Id, store.OrganizationId));
-        Assert.Equal(16, context.Model.GetEntityTypes().Count());
+        Assert.Equal(17, context.Model.GetEntityTypes().Count());
         // Preserve the historical B2.7 schema boundary despite the newer EF model.
         await using var stageConnection = await store.OpenAsync();
         await using var stageTables = new NpgsqlCommand("SELECT count(*) FROM pg_tables WHERE schemaname='maintenance' AND tablename IN ('OrganizationTerminalAssociations','AccountOrganizationMemberships','AccountTerminalGrants','AccountPermissionGrants')", stageConnection);
