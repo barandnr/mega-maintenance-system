@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="MegaMaintenance.UnitTests" />
+    <InternalsVisibleTo Include="MegaMaintenance.IntegrationTests" />
     <ProjectReference Include="../MegaMaintenance.Application/MegaMaintenance.Application.csproj" />
     <ProjectReference Include="../MegaMaintenance.Infrastructure/MegaMaintenance.Infrastructure.csproj" />
   </ItemGroup>
