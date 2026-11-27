@@ -1,32 +1,24 @@
-import type { MouseEvent } from 'react'
-import { useRouter } from '@/router/router-context'
+import { RouteLink } from '@/router/RouteLink'
+import { ROUTES, type AppRoutePath } from '@/router/routes'
 
 export function Brand({
   compact = false,
-  href = '/',
+  href = ROUTES.dashboard,
   onNavigate,
 }: {
   compact?: boolean
-  href?: string
+  href?: AppRoutePath
   onNavigate?: () => void
 }) {
-  const { navigate } = useRouter()
-
-  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault()
-    navigate(href)
-    onNavigate?.()
-  }
-
   return (
-    <a
+    <RouteLink
       href={href}
-      onClick={handleClick}
+      onNavigate={onNavigate}
       aria-label="MEGA Maintenance System ana sayfa"
       className={`brand ${compact ? 'brand-compact' : ''}`}
     >
       <span className="brand-wordmark">MEGA</span>
       <span className="brand-name">Maintenance System</span>
-    </a>
+    </RouteLink>
   )
 }

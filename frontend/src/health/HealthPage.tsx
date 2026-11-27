@@ -13,7 +13,7 @@ export function HealthPage() {
           <p className="mb-2 flex items-center gap-2 text-[11px] font-bold tracking-[0.12em] text-secondary-text">
             <Activity size={14} aria-hidden="true" /> SİSTEM DURUMU
           </p>
-          <h1 className="text-[30px] leading-tight sm:text-[38px]">Sistem Bağlantısı</h1>
+          <h1 tabIndex={-1} className="text-[30px] leading-tight sm:text-[38px]">Sistem Bağlantısı</h1>
           <p className="mt-2 max-w-[560px] text-sm leading-6 text-muted-foreground">
             Çalışma alanınızın uygulama sunucusu bağlantısını kontrol edin.
           </p>

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { ArrowLeft, FileQuestion } from 'lucide-react'
 import { DemoAuthProvider } from '@/auth/DemoAuthProvider'
 import { useDemoAuth } from '@/auth/demo-auth-context'
@@ -7,30 +7,37 @@ import { Button } from '@/components/ui/button'
 import { DashboardPage } from '@/dashboard/DashboardPage'
 import { HealthPage } from '@/health/HealthPage'
 import { AppLayout } from '@/layout/AppLayout'
+import { RouteLink } from '@/router/RouteLink'
 import { RouterProvider } from '@/router/RouterProvider'
 import { useRouter } from '@/router/router-context'
-import { ROUTES } from '@/router/routes'
+import { getRouteTitle, ROUTES } from '@/router/routes'
 
 function AppRoutes() {
   const { pathname, navigate } = useRouter()
   const { session } = useDemoAuth()
+  const previousPath = useRef<string | null>(pathname)
+  const requiresDemoSession = pathname === ROUTES.dashboard || pathname === ROUTES.systemHealth
+  const redirect = !session && requiresDemoSession ? ROUTES.login
+    : session && pathname === ROUTES.login ? ROUTES.dashboard : null
 
   useEffect(() => {
-    if (!session && (pathname === ROUTES.dashboard || pathname === ROUTES.systemHealth)) {
-      navigate(ROUTES.login, { replace: true })
-    } else if (session && pathname === ROUTES.login) {
-      navigate(ROUTES.dashboard, { replace: true })
+    if (redirect) navigate(redirect, { replace: true })
+  }, [navigate, redirect])
+
+  useEffect(() => {
+    if (redirect) {
+      previousPath.current = null
+      return
     }
-  }, [navigate, pathname, session])
+    document.title = `${getRouteTitle(pathname)} | MEGA Maintenance System`
+    if (previousPath.current === pathname) return
 
-  if (pathname === ROUTES.login) {
-    if (session) return null
-    return <LoginPage />
-  }
+    previousPath.current = pathname
+    document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true })
+  }, [pathname, redirect])
 
-  if (!session && (pathname === ROUTES.dashboard || pathname === ROUTES.systemHealth)) {
-    return null
-  }
+  if (redirect) return null
+  if (pathname === ROUTES.login) return <LoginPage />
 
   const returnHref = session ? ROUTES.dashboard : ROUTES.login
   const returnLabel = session ? 'Ana panele dön' : 'Giriş ekranına dön'
@@ -44,21 +51,15 @@ function AppRoutes() {
       ) : (
         <section className="surface p-8">
           <FileQuestion className="mb-5 text-muted-foreground" aria-hidden="true" />
-          <h1 className="text-2xl font-semibold">Sayfa bulunamadı</h1>
+          <h1 tabIndex={-1} className="text-2xl font-semibold">Sayfa bulunamadı</h1>
           <p className="mt-3 text-sm text-muted-foreground">
             Bu adreste kullanılabilir bir sayfa bulunmuyor.
           </p>
           <Button asChild className="mt-6">
-            <a
-              href={returnHref}
-              onClick={(event) => {
-                event.preventDefault()
-                navigate(returnHref)
-              }}
-            >
+            <RouteLink href={returnHref}>
               <ArrowLeft aria-hidden="true" />
               {returnLabel}
-            </a>
+            </RouteLink>
           </Button>
         </section>
       )}

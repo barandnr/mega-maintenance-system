@@ -88,6 +88,45 @@ it('supports quick demo sign-in and demo sign-out back to login', async () => {
   expect(screen.getByRole('heading', { name: 'Oturum Başlat (Demo)' })).toBeInTheDocument()
 })
 
+it('marks only the missing login field invalid and clears its error when corrected', async () => {
+  const user = userEvent.setup()
+  renderApp()
+
+  const name = screen.getByLabelText('Kullanıcı adı (Örnek)')
+  const code = screen.getByLabelText('Demo giriş kodu')
+  const submit = screen.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' })
+
+  await user.type(name, 'demo.tekniker')
+  await user.click(submit)
+  expect(name).not.toHaveAttribute('aria-invalid', 'true')
+  expect(code).toHaveAttribute('aria-invalid', 'true')
+  expect(code).toHaveAccessibleDescription(/boş olmayan bir demo giriş metni/)
+
+  await user.type(code, 'ornek-kod')
+  expect(code).not.toHaveAttribute('aria-invalid', 'true')
+  await user.clear(name)
+  await user.click(submit)
+  expect(name).toHaveAttribute('aria-invalid', 'true')
+  expect(name).toHaveAccessibleDescription(/örnek bir kullanıcı adı/)
+  expect(code).not.toHaveAttribute('aria-invalid', 'true')
+})
+
+it('explains the shared demo data for both profile labels before and after sign-in', async () => {
+  const user = userEvent.setup()
+  renderApp()
+
+  const profile = screen.getByLabelText('Örnek görünüm profili')
+  await user.selectOptions(profile, 'mega-personnel')
+  expect(profile).toHaveAccessibleDescription(/her iki profil de aynı sentetik verileri/i)
+  await user.selectOptions(profile, 'customer-manager')
+  expect(profile).toHaveAccessibleDescription(/her iki profil de aynı sentetik verileri/i)
+
+  await user.click(screen.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }))
+  expect(screen.getByText(/her iki profil de aynı sentetik verileri/i)).toBeInTheDocument()
+  expect(screen.getByText('Marmara Dolum Terminali (Örnek)')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+})
+
 it('navigates between Ana Panel and Sistem Durumu via SPA links and browser history', async () => {
   seedDemoSession()
   const user = userEvent.setup()

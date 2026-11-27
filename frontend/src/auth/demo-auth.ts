@@ -1,19 +1,16 @@
 export interface DemoRoleOption {
   id: 'mega-personnel' | 'customer-manager'
   label: string
-  description: string
 }
 
 export const DEMO_ROLES: readonly DemoRoleOption[] = [
   {
     id: 'mega-personnel',
     label: 'MEGA Teknik Sorumlusu (Örnek)',
-    description: 'Tüm örnek terminal ve bakım özetlerini önizler.',
   },
   {
     id: 'customer-manager',
     label: 'Müşteri Terminal Yöneticisi (Örnek)',
-    description: 'Örnek müşteri portalı görünümünü önizler.',
   },
 ] as const
 

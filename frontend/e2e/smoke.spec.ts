@@ -86,6 +86,9 @@ test('retains the selected theme after reload and handles skip link / mobile men
   await expect(page.locator('html')).toHaveClass('dark')
 
   await page.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }).click()
+  await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'İçeriğe geç' })).toBeFocused()
   await page.keyboard.press('Enter')
@@ -98,6 +101,81 @@ test('retains the selected theme after reload and handles skip link / mobile men
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).not.toBeVisible()
     await expect(trigger).toBeFocused()
+  }
+})
+
+test.describe('narrow touch viewports', () => {
+  test.use({ isMobile: true, hasTouch: true })
+
+  for (const width of [320, 393]) {
+    test(`fits login and dashboard at ${width}px with a long display name`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 760 })
+      await page.goto('/giris')
+      await expect(page.getByRole('heading', { name: 'MEGA Çalışma Alanı Prototipi' })).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const fitsViewport = () => page.evaluate(() => document.documentElement.scrollWidth)
+      expect(await fitsViewport()).toBe(width)
+
+      const name = 'a'.repeat(120)
+      await page.getByLabel('Kullanıcı adı (Örnek)').fill(name)
+      await page.getByLabel('Demo giriş kodu').fill('ornek-kod')
+      await page.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }).tap()
+      await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeVisible()
+      await expect(page.getByRole('main').getByText(name, { exact: true })).toBeVisible()
+      expect(await fitsViewport()).toBe(width)
+    })
+  }
+})
+
+test('updates the title and moves focus to the next heading during keyboard navigation', async ({ page, isMobile }) => {
+  await page.goto('/giris')
+  const login = page.getByRole('heading', { name: 'MEGA Çalışma Alanı Prototipi' })
+  await expect(login).toBeVisible()
+  await expect.soft(page).toHaveTitle('Giriş | MEGA Maintenance System', { timeout: 1000 })
+  await page.getByRole('button', { name: /Tek Tıkla Örnek Giriş/ }).press('Enter')
+  await expect.soft(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeFocused({ timeout: 1000 })
+  await expect.soft(page).toHaveTitle('Ana Panel | MEGA Maintenance System', { timeout: 1000 })
+
+  await page.goBack()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeFocused()
+
+  if (isMobile) await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter')
+  await page.getByRole('link', { name: 'Sistem Durumu', exact: true }).press('Enter')
+  await expect.soft(page.getByRole('heading', { name: 'Sistem Bağlantısı', level: 1 })).toBeFocused({ timeout: 1000 })
+  await expect.soft(page).toHaveTitle('Sistem Durumu | MEGA Maintenance System', { timeout: 1000 })
+
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter')
+    await expect(page.getByRole('dialog')).toBeVisible()
+  }
+  await page.goBack()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeFocused()
+  await expect(page).toHaveTitle('Ana Panel | MEGA Maintenance System')
+
+  if (isMobile) await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter')
+  await page.getByRole('button', { name: 'Çıkış Yap (Demo)' }).press('Enter')
+  await expect.soft(login).toBeFocused({ timeout: 1000 })
+  await expect(page).toHaveTitle('Giriş | MEGA Maintenance System', { timeout: 1000 })
+})
+
+test('preserves browser new-tab and new-window navigation for modified links', async ({ page }) => {
+  await page.goto('/giris')
+  await page.getByRole('button', { name: /Tek Tıkla Örnek Giriş/ }).click()
+  const healthLink = page.getByRole('link', { name: 'Bağlantı Ekranı' })
+
+  for (const modifiers of [['ControlOrMeta'], ['Shift']] as const) {
+    const [opened] = await Promise.all([
+      page.context().waitForEvent('page', { timeout: 3500 }),
+      page.context().waitForEvent('request', {
+        predicate: (request) => request.isNavigationRequest() && new URL(request.url()).pathname === '/sistem-durumu',
+        timeout: 3500,
+      }),
+      healthLink.click({ modifiers: [...modifiers] }),
+    ])
+    await expect(page).toHaveURL('/')
+    await opened.close()
   }
 })
 

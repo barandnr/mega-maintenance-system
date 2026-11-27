@@ -23,31 +23,31 @@ export function LoginPage() {
   const [secretInput, setSecretInput] = useState('')
   const [showSecret, setShowSecret] = useState(false)
   const [roleId, setRoleId] = useState<DemoRoleOption['id']>('mega-personnel')
-  const [error, setError] = useState<string | null>(null)
+  const [submitted, setSubmitted] = useState(false)
+  const nameMissing = !userName.trim()
+  const codeMissing = !secretInput.trim()
+  const nameInvalid = submitted && nameMissing
+  const codeInvalid = submitted && codeMissing
 
   const userNameId = useId()
   const passwordId = useId()
   const roleSelectId = useId()
   const demoNoticeId = useId()
-  const errorId = useId()
+  const profileHelpId = useId()
+  const nameErrorId = useId()
+  const codeErrorId = useId()
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!userName.trim()) {
-      setError('Lütfen örnek bir kullanıcı adı girin veya hızlı demo girişini kullanın.')
+    if (nameMissing || codeMissing) {
+      setSubmitted(true)
       return
     }
-    if (!secretInput.trim()) {
-      setError('Lütfen form doğrulaması için boş olmayan bir demo giriş metni yazın.')
-      return
-    }
-    setError(null)
     signInDemo(userName, roleId)
     navigate(ROUTES.dashboard)
   }
 
   const handleQuickDemo = () => {
-    setError(null)
     signInDemo('Demo Operatör', roleId)
     navigate(ROUTES.dashboard)
   }
@@ -60,7 +60,7 @@ export function LoginPage() {
       >
         İçeriğe geç
       </a>
-      <header className="flex h-[76px] items-center justify-between border-b bg-card px-5 sm:px-8 lg:px-12">
+      <header className="flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b bg-card px-5 py-3 sm:px-8 lg:px-12">
         <Brand href={ROUTES.login} />
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 rounded-full border bg-accent px-3 py-1 text-[11px] font-bold text-secondary-text">
@@ -76,14 +76,14 @@ export function LoginPage() {
         tabIndex={-1}
         className="mx-auto flex w-full max-w-[1160px] flex-1 items-center px-5 py-8 focus:outline-none sm:px-8 lg:px-12"
       >
-        <div className="grid w-full items-stretch gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
+        <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
           <section className="surface flex flex-col justify-between p-6 sm:p-8 lg:p-10">
             <div>
               <p className="mb-3 flex items-center gap-2 text-[11px] font-bold tracking-[0.12em] text-secondary-text">
                 <ShieldCheck size={15} aria-hidden="true" />
                 ENDÜSTRİYEL ENVANTER VE BAKIM PLATFORMU
               </p>
-              <h1 className="text-[28px] leading-tight sm:text-[36px]">
+              <h1 tabIndex={-1} className="text-[28px] leading-tight sm:text-[36px]">
                 MEGA Çalışma Alanı Prototipi
               </h1>
               <p className="mt-4 text-sm leading-7 text-muted-foreground">
@@ -157,8 +157,8 @@ export function LoginPage() {
                     value={userName}
                     onChange={(event) => setUserName(event.target.value)}
                     placeholder="Örn. demo.tekniker"
-                    aria-invalid={error ? 'true' : undefined}
-                    aria-describedby={error ? errorId : undefined}
+                    aria-invalid={nameInvalid || undefined}
+                    aria-describedby={nameInvalid ? nameErrorId : undefined}
                     className="h-11 w-full rounded-lg border bg-card px-3.5 text-sm text-foreground placeholder:text-muted-foreground"
                   />
                 </div>
@@ -179,8 +179,8 @@ export function LoginPage() {
                       value={secretInput}
                       onChange={(event) => setSecretInput(event.target.value)}
                       placeholder="Örnek herhangi bir metin"
-                      aria-invalid={error ? 'true' : undefined}
-                      aria-describedby={error ? errorId : undefined}
+                      aria-invalid={codeInvalid || undefined}
+                      aria-describedby={codeInvalid ? codeErrorId : undefined}
                       className="h-11 w-full rounded-lg border bg-card pr-12 pl-3.5 text-sm text-foreground placeholder:text-muted-foreground"
                     />
                     <button
@@ -207,6 +207,7 @@ export function LoginPage() {
                   </label>
                   <select
                     id={roleSelectId}
+                    aria-describedby={profileHelpId}
                     value={roleId}
                     onChange={(event) => setRoleId(event.target.value as DemoRoleOption['id'])}
                     className="h-11 w-full rounded-lg border bg-card px-3.5 text-sm text-foreground"
@@ -217,29 +218,31 @@ export function LoginPage() {
                       </option>
                     ))}
                   </select>
-                  <p className="mt-1.5 text-[12px] text-muted-foreground">
-                    {DEMO_ROLES.find((role) => role.id === roleId)?.description}
+                  <p id={profileHelpId} className="mt-1.5 text-[12px] text-muted-foreground">
+                    Her iki profil de aynı sentetik verileri gösterir. Seçim yalnızca profil etiketini değiştirir.
                   </p>
                 </div>
               </div>
 
-              {error ? (
+              {nameInvalid || codeInvalid ? (
                 <div
-                  id={errorId}
                   role="alert"
                   className="mt-4 flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
                 >
                   <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  <span>{error}</span>
+                  <div>
+                    {nameInvalid && <p id={nameErrorId}>Lütfen örnek bir kullanıcı adı girin veya hızlı demo girişini kullanın.</p>}
+                    {codeInvalid && <p id={codeErrorId}>Lütfen form doğrulaması için boş olmayan bir demo giriş metni yazın.</p>}
+                  </div>
                 </div>
               ) : null}
 
               <div className="mt-6 flex flex-col gap-3">
-                <Button type="submit" className="w-full">
+                <Button type="submit" className="h-auto min-h-11 w-full whitespace-normal">
                   <LogIn aria-hidden="true" />
                   Demo Oturumu ile Giriş Yap
                 </Button>
-                <Button type="button" variant="outline" className="w-full" onClick={handleQuickDemo}>
+                <Button type="button" variant="outline" className="h-auto min-h-11 w-full whitespace-normal" onClick={handleQuickDemo}>
                   <Sparkles aria-hidden="true" />
                   Tek Tıkla Örnek Giriş (Demo Operatör)
                 </Button>

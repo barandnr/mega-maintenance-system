@@ -17,7 +17,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useDemoAuth } from '@/auth/demo-auth-context'
 import { useHealth } from '@/health/use-health'
-import { useRouter } from '@/router/router-context'
+import { RouteLink } from '@/router/RouteLink'
 import { ROUTES } from '@/router/routes'
 import {
   DEMO_KPIS,
@@ -88,7 +88,6 @@ function TerminalStatusBadge({ status, label }: { status: DemoTerminalSummary['s
 export function DashboardPage() {
   const { session } = useDemoAuth()
   const { status, checkedAt, refresh } = useHealth()
-  const { navigate } = useRouter()
 
   const health = healthSummary[status]
   const HealthIcon = health.icon
@@ -97,13 +96,13 @@ export function DashboardPage() {
   return (
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4 lg:mb-8">
-        <div>
+        <div className="min-w-0">
           <p className="mb-2 flex items-center gap-2 text-[11px] font-bold tracking-[0.12em] text-secondary-text">
             <Activity size={14} aria-hidden="true" /> ÇALIŞMA ALANI ÖZETİ
           </p>
-          <h1 className="text-[30px] leading-tight sm:text-[38px]">Ana Panel</h1>
+          <h1 tabIndex={-1} className="text-[30px] leading-tight sm:text-[38px]">Ana Panel</h1>
           <p className="mt-2 max-w-[620px] text-sm leading-6 text-muted-foreground">
-            Hoş geldiniz, <strong className="text-heading">{session?.displayName}</strong> (
+            Hoş geldiniz, <strong className="text-heading [overflow-wrap:anywhere]">{session?.displayName}</strong> (
             {session?.roleLabel}). Terminaller, dolum adaları ve bakım kayıtlarının prototip
             özetini görüntülüyorsunuz.
           </p>
@@ -127,18 +126,17 @@ export function DashboardPage() {
             Aşağıdaki terminal, dolum adası ve bakım rakamları sentetik örneklerdir. Backend iş
             yetkileri ve üretim veritabanı erişimi kapalı tutulmaya devam eder.
           </p>
+          <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
+            Her iki profil de aynı sentetik verileri gösterir.
+          </p>
         </div>
-        <a
+        <RouteLink
           href={ROUTES.systemHealth}
-          onClick={(event) => {
-            event.preventDefault()
-            navigate(ROUTES.systemHealth)
-          }}
           className="inline-flex items-center gap-1.5 text-[12px] font-bold text-secondary-text hover:underline"
         >
           Sistem bağlantısı detayları
           <ArrowRight size={14} aria-hidden="true" />
-        </a>
+        </RouteLink>
       </div>
 
       <section aria-label="Örnek özet göstergeleri" className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -213,16 +211,10 @@ export function DashboardPage() {
             {checking ? 'Kontrol ediliyor…' : 'Yeniden kontrol et'}
           </Button>
           <Button asChild>
-            <a
-              href={ROUTES.systemHealth}
-              onClick={(event) => {
-                event.preventDefault()
-                navigate(ROUTES.systemHealth)
-              }}
-            >
+            <RouteLink href={ROUTES.systemHealth}>
               Bağlantı Ekranı
               <ArrowRight aria-hidden="true" />
-            </a>
+            </RouteLink>
           </Button>
         </div>
       </section>

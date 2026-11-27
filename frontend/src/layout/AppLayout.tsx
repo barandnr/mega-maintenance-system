@@ -15,8 +15,28 @@ import { ThemeToggle } from '@/theme/ThemeToggle'
 import { Navigation } from './Navigation'
 import { Brand } from './Brand'
 
-export function AppLayout({ children }: { children: ReactNode }) {
+function MobileNavigation() {
   const [menuOpen, setMenuOpen] = useState(false)
+
+  return (
+    <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+      <SheetTrigger asChild>
+        <Button variant="outline" size="icon" className="shrink-0 lg:hidden" aria-label="Menüyü aç">
+          <Menu aria-hidden="true" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent className="border-0 p-0">
+        <SheetTitle className="sr-only">Çalışma alanı menüsü</SheetTitle>
+        <SheetDescription className="sr-only">
+          Ana panel, sistem durumu ve geliştirilmesi planlanan modüller.
+        </SheetDescription>
+        <Navigation onNavigate={() => setMenuOpen(false)} />
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+export function AppLayout({ children }: { children: ReactNode }) {
   const { pathname } = useRouter()
   const { session } = useDemoAuth()
   const pageTitle = getRouteTitle(pathname)
@@ -39,25 +59,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh flex-col lg:ml-[272px]">
         <header className="flex h-[72px] shrink-0 lg:h-[84px] items-center justify-between gap-4 border-b bg-card px-5 sm:px-8 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
-            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="shrink-0 lg:hidden"
-                  aria-label="Menüyü aç"
-                >
-                  <Menu aria-hidden="true" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent className="border-0 p-0">
-                <SheetTitle className="sr-only">Çalışma alanı menüsü</SheetTitle>
-                <SheetDescription className="sr-only">
-                  Ana panel, sistem durumu ve geliştirilmesi planlanan modüller.
-                </SheetDescription>
-                <Navigation onNavigate={() => setMenuOpen(false)} />
-              </SheetContent>
-            </Sheet>
+            <MobileNavigation key={pathname} />
             <div className="lg:hidden">
               <Brand compact href={ROUTES.dashboard} />
             </div>
@@ -67,11 +69,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <span className="truncate font-bold text-heading">{pageTitle}</span>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             {session ? (
-              <span className="hidden items-center gap-1.5 rounded-full border bg-accent px-3 py-1 text-[11px] font-bold text-secondary-text md:inline-flex">
+              <span className="hidden min-w-0 items-center gap-1.5 rounded-full border bg-accent px-3 py-1 text-[11px] font-bold text-secondary-text md:inline-flex">
                 <FlaskConical size={12} aria-hidden="true" />
-                Demo Oturum · {session.displayName}
+                <span className="truncate">Demo Oturum · {session.displayName}</span>
               </span>
             ) : null}
             <ThemeToggle />

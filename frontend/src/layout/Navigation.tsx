@@ -1,4 +1,4 @@
-import { useId, type MouseEvent } from 'react'
+import { useId } from 'react'
 import {
   Activity,
   Building2,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useDemoAuth } from '@/auth/demo-auth-context'
 import { Button } from '@/components/ui/button'
+import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
 import { ROUTES } from '@/router/routes'
 import { Brand } from './Brand'
@@ -39,12 +40,6 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   const { session, signOutDemo } = useDemoAuth()
   const availabilityId = useId()
 
-  const handleLinkClick = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault()
-    navigate(href)
-    onNavigate?.()
-  }
-
   const handleSignOut = () => {
     signOutDemo()
     navigate(ROUTES.login, { replace: true })
@@ -65,15 +60,15 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
         <ul className="mb-6 space-y-1.5">
           {activeRoutes.map(({ label, href, icon: Icon }) => (
             <li key={href}>
-              <a
+              <RouteLink
                 href={href}
-                onClick={handleLinkClick(href)}
+                onNavigate={onNavigate}
                 aria-current={pathname === href ? 'page' : undefined}
                 className="navigation-link"
               >
                 <Icon size={18} aria-hidden="true" />
                 {label}
-              </a>
+              </RouteLink>
             </li>
           ))}
         </ul>
