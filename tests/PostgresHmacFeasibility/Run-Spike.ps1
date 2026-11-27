@@ -19,10 +19,10 @@ function Stop-FeasibilityPostgres($Run) {
     if ($owned.Count -ne 1) { throw 'Multiple PostgreSQL processes match the disposable data directory.' }
 
     $pidFile = Join-Path $Run.Data 'postmaster.pid'
-    for ($attempt = 0; $attempt -lt 20 -and !(Test-Path -LiteralPath $pidFile); $attempt++) {
+    for ($attempt = 0; $attempt -lt 20 -and -not (Test-Path -LiteralPath $pidFile); $attempt++) {
         Start-Sleep -Milliseconds 250
     }
-    if (!(Test-Path -LiteralPath $pidFile) -or
+    if ((-not (Test-Path -LiteralPath $pidFile)) -or
         (Get-Content -LiteralPath $pidFile -TotalCount 1) -ne "$($owned[0].ProcessId)") {
         throw 'Could not confirm the disposable PostgreSQL process from its PID file.'
     }
@@ -91,7 +91,7 @@ try {
         if ($startAttempted) { Stop-FeasibilityPostgres $run }
     } finally {
         # A failed or interrupted worker cannot attest that the retained log is safe.
-        if ($workerInvoked -and !$workerCompleted -and (Test-Path -LiteralPath $run.Log)) {
+        if ($workerInvoked -and -not $workerCompleted -and (Test-Path -LiteralPath $run.Log)) {
             Remove-Item -LiteralPath $run.Log -Force
         }
     }
