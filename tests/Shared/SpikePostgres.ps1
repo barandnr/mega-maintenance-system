@@ -10,7 +10,7 @@ function Assert-SpikePostgres18([string]$PostgresBin) {
 
 function New-SpikePostgresRun {
     param(
-        [ValidateSet('c1-c1a', 'c1-c1b', 'c1-c1c')][string]$Profile,
+        [ValidateSet('c1-c1a', 'c1-c1b', 'c1-c1c', 'c1-c3a2a')][string]$Profile,
         [string]$PostgresBin
     )
 

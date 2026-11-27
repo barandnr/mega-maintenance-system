@@ -3,5 +3,6 @@
     <ProjectReference Include="../MegaMaintenance.Domain/MegaMaintenance.Domain.csproj" />
     <InternalsVisibleTo Include="MegaMaintenance.Api" />
     <InternalsVisibleTo Include="MegaMaintenance.UnitTests" />
+    <InternalsVisibleTo Include="PostgresHmacFeasibility" />
   </ItemGroup>
 </Project>
