@@ -4,5 +4,6 @@
     <InternalsVisibleTo Include="MegaMaintenance.Api" />
     <InternalsVisibleTo Include="MegaMaintenance.UnitTests" />
     <InternalsVisibleTo Include="PostgresHmacFeasibility" />
+    <InternalsVisibleTo Include="PostgresNativeVerifier" />
   </ItemGroup>
 </Project>
