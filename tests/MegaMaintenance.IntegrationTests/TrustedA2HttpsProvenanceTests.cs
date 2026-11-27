@@ -55,7 +55,10 @@ public sealed class TrustedA2HttpsProvenanceTests(IdentityDatabaseFixture databa
             AllowAutoRedirect = false,
             UseCookies = true,
             CookieContainer = new CookieContainer()
-        }) { BaseAddress = new Uri(address) };
+        })
+        {
+            BaseAddress = new Uri(address)
+        };
         using var anonymous = await browser.PostAsync(ProbePath, null);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
