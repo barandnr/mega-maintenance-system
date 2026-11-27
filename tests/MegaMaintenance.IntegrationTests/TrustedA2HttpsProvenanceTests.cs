@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using MegaMaintenance.Api.Authentication;
 using MegaMaintenance.Api.Authorization.Proof;
 using MegaMaintenance.Application.Authorization;
@@ -49,21 +50,36 @@ public sealed class TrustedA2HttpsProvenanceTests(IdentityDatabaseFixture databa
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
 
         var user = await SessionTestAccounts.CreateAsync(factory.Services);
-        using var browser = new ApiBrowser(factory, address);
-        using var anonymous = await browser.Send(HttpMethod.Post, ProbePath);
+        using var browser = new HttpClient(new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = true,
+            CookieContainer = new CookieContainer()
+        }) { BaseAddress = new Uri(address) };
+        using var anonymous = await browser.PostAsync(ProbePath, null);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
-        using var login = await browser.Login(user.UserName);
+        var loginToken = await TokenAsync(browser);
+        using var loginRequest = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = JsonContent.Create(new { userName = user.UserName, password = SessionTestAccounts.Password })
+        };
+        loginRequest.Headers.Add("X-CSRF-TOKEN", loginToken);
+        using var login = await browser.SendAsync(loginRequest);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-        using var missingCsrf = await browser.Send(HttpMethod.Post, ProbePath);
+        using var missingCsrf = await browser.PostAsync(ProbePath, null);
         Assert.Equal(HttpStatusCode.BadRequest, missingCsrf.StatusCode);
         Assert.Empty(observations.Snapshot());
 
-        var token = await browser.Token();
+        var token = await TokenAsync(browser);
         var forgedId = Guid.NewGuid();
-        using var accepted = await browser.Send(HttpMethod.Post,
-            ProbePath + $"?accountId={forgedId}&sessionId={forgedId}&role=Administrator", token,
-            JsonContent.Create(new { accountId = forgedId, sessionId = forgedId, role = "Administrator" }));
+        using var acceptedRequest = new HttpRequestMessage(HttpMethod.Post,
+            ProbePath + $"?accountId={forgedId}&sessionId={forgedId}&role=Administrator")
+        {
+            Content = JsonContent.Create(new { accountId = forgedId, sessionId = forgedId, role = "Administrator" })
+        };
+        acceptedRequest.Headers.Add("X-CSRF-TOKEN", token);
+        using var accepted = await browser.SendAsync(acceptedRequest);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         Assert.Contains("no-store", accepted.Headers.CacheControl?.ToString());
         Assert.Equal("{\"accepted\":true}", await accepted.Content.ReadAsStringAsync());
@@ -84,9 +100,19 @@ public sealed class TrustedA2HttpsProvenanceTests(IdentityDatabaseFixture databa
                 .RevokeAsync(user.Id, observation.SessionId, false, CancellationToken.None);
             return true;
         });
-        using var revoked = await browser.Send(HttpMethod.Post, ProbePath, token);
+        using var revokedRequest = new HttpRequestMessage(HttpMethod.Post, ProbePath);
+        revokedRequest.Headers.Add("X-CSRF-TOKEN", token);
+        using var revoked = await browser.SendAsync(revokedRequest);
         Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
         Assert.Single(observations.Snapshot());
+    }
+
+    private static async Task<string> TokenAsync(HttpClient browser)
+    {
+        using var response = await browser.GetAsync("/api/auth/antiforgery");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return body.RootElement.GetProperty("requestToken").GetString()!;
     }
 
     // The endpoint exists only inside the integration test host, never the shipped API.
