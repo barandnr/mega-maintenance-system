@@ -15,9 +15,11 @@ internal sealed class HttpsA2Proof(NpgsqlDataSource executor, ScratchKey key, Fu
     private const InventoryReadKind Kind = InventoryReadKind.List;
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(5);
 
-    internal async Task<bool> TryVerifyAsync(HttpContext http)
+    internal async Task<bool> TryVerifyAsync(HttpContext http,
+        Func<NpgsqlConnection, NpgsqlTransaction, ProofAttempt, byte[], CancellationToken, Task<bool>>? complete = null,
+        CancellationToken outerCancellation = default)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, outerCancellation);
         deadline.CancelAfter(Budget);
         var cancellation = deadline.Token;
         var scope = VerifierFixture.CustomerScope;
@@ -48,6 +50,9 @@ internal sealed class HttpsA2Proof(NpgsqlDataSource executor, ScratchKey key, Fu
                 HMACSHA256.HashData(key.Bytes, wire.AsSpan(0, bodyLength), wire.AsSpan(bodyLength));
                 // The fixture uses this seam for cancellation and live A2 changes after challenge issuance.
                 await beforeVerify(cancellation);
+                if (complete is not null)
+                    return await complete(connection, transaction, attempt, wire, cancellation);
+
                 var accepted = await VerifyAsync(connection, transaction, wire, payload, cancellation);
                 if (accepted && await VerifyAsync(connection, transaction, wire, payload, cancellation))
                     throw new TestFailure("The same verified HTTPS proof was accepted twice.");

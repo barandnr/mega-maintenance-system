@@ -11,6 +11,7 @@
     <Using Include="PostgresHmacFeasibility" />
     <None Update="Verifier.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Update="HttpsA2Verifier.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="HttpsCommit.sql" CopyToOutputDirectory="PreserveNewest" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute"><_Parameter1>RepositoryRoot</_Parameter1><_Parameter2>$(MSBuildProjectDirectory)/../..</_Parameter2></AssemblyAttribute>
   </ItemGroup>
 </Project>

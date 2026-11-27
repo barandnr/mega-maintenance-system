@@ -38,7 +38,9 @@ internal static class HttpsA2Cases
         Func<CancellationToken, Task>? onBeforeVerify = null;
         var proof = new HttpsA2Proof(executor, key, token => Interlocked.Exchange(ref onBeforeVerify, null)?.Invoke(token)
             ?? Task.CompletedTask);
-        await using var factory = new HttpsFactory(settings.ConnectionString, proof);
+        await using var observer = fixture.Pool(VerifierFixture.Observer);
+        var commitProbe = new HttpsCommitResponse(proof, observer);
+        await using var factory = new HttpsFactory(settings.ConnectionString, proof, commitProbe);
         factory.UseKestrel(options => options.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps()));
         factory.StartServer();
         var addresses = factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>();
@@ -48,7 +50,14 @@ internal static class HttpsA2Cases
         var configured = factory.Services.GetRequiredService<IConfiguration>().GetConnectionString("PostgreSql");
         Checks.Require(configured == settings.ConnectionString, "The HTTPS host did not use scratch Identity storage.");
 
-        using var browser = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = true, UseProxy = false })
+        var cookies = new CookieContainer();
+        using var browser = new HttpClient(new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = true,
+            UseProxy = false,
+            CookieContainer = cookies
+        })
         {
             BaseAddress = new Uri(address!)
         };
@@ -87,6 +96,10 @@ internal static class HttpsA2Cases
         await ExpectProbeAsync(browser, HttpStatusCode.NoContent, token);
         var afterRecovery = VerifyRollback(fixture.Admin, afterTimeout + 2, retainedChallenges);
 
+        var (commitCases, committedEvidence) = await HttpsCommitCases.RunAsync(browser, cookies, token, fixture.Admin, commitProbe);
+        afterRecovery = Nonce(fixture.Admin);
+        retainedChallenges = ChallengeCount(fixture.Admin);
+
         var idleExpiry = VerifierFixture.Scalar(fixture.Admin, """
             SELECT "IdleExpiresAtUtc" FROM public."UserSessions" WHERE "Id" = $1
             """, null, session) is DateTime expiry ? expiry : throw new TestFailure("Missing initial idle expiry.");
@@ -119,6 +132,8 @@ internal static class HttpsA2Cases
         await ExpectProbeAsync(browser, HttpStatusCode.Unauthorized, token);
         Checks.Require(Nonce(fixture.Admin) == afterRevoked, "A revoked cookie reached a new DB challenge.");
         VerifyPrivileges(fixture.Admin);
+        await HttpsCommitCases.VerifyObserverFenceAsync(fixture, commitProbe, committedEvidence);
+        Console.WriteLine($"PASS real HTTPS commit-gated response ({commitCases + 1} cases)");
         return 10;
     }
 
@@ -141,6 +156,7 @@ internal static class HttpsA2Cases
 
         using var transaction = admin.BeginTransaction();
         VerifierFixture.Execute(admin, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "HttpsA2Verifier.sql")), transaction);
+        VerifierFixture.Execute(admin, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "HttpsCommit.sql")), transaction);
         transaction.Commit();
     }
 
@@ -212,7 +228,7 @@ internal static class HttpsA2Cases
                 AND NOT has_any_column_privilege('c3a2b_executor', 'public."AspNetUsers"', 'INSERT,UPDATE')
             """)), "The optional HTTPS role contract did not remain restricted.");
 
-    private sealed class HttpsFactory(string connectionString, HttpsA2Proof proof) : WebApplicationFactory<global::Program>
+    private sealed class HttpsFactory(string connectionString, HttpsA2Proof proof, HttpsCommitResponse commitProbe) : WebApplicationFactory<global::Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -227,6 +243,7 @@ internal static class HttpsA2Cases
             {
                 services.Replace(ServiceDescriptor.Singleton<IDataProtectionProvider, EphemeralDataProtectionProvider>());
                 services.AddSingleton(proof);
+                services.AddSingleton(commitProbe);
                 services.AddSingleton<IStartupFilter, ProbeEndpoint>();
             });
         }
@@ -237,22 +254,36 @@ internal static class HttpsA2Cases
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
             next(app);
-            app.UseEndpoints(endpoints => endpoints.MapPost(ProbePath, ExecuteAsync).RequireAuthorization("SessionOnly"));
+            app.UseEndpoints(endpoints =>
+            {
+                endpoints.MapPost(ProbePath, ExecuteAsync).RequireAuthorization("SessionOnly");
+                endpoints.MapPost(HttpsCommitCases.ProbePath, CommitAsync).RequireAuthorization("SessionOnly");
+            });
         };
 
+        private static async Task<IResult> CommitAsync(HttpContext http, IAntiforgery antiforgery, HttpsCommitResponse probe) =>
+            await ValidateAsync(http, antiforgery) ? await probe.ExecuteNextAsync(http) : Results.BadRequest();
+
         private static async Task<IResult> ExecuteAsync(HttpContext http, IAntiforgery antiforgery, HttpsA2Proof proof)
+        {
+            if (!await ValidateAsync(http, antiforgery))
+                return Results.BadRequest();
+
+            return await proof.TryVerifyAsync(http) ? Results.NoContent() : Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        private static async Task<bool> ValidateAsync(HttpContext http, IAntiforgery antiforgery)
         {
             http.Response.Headers.CacheControl = "no-store";
             try
             {
                 await antiforgery.ValidateRequestAsync(http);
+                return true;
             }
             catch (AntiforgeryValidationException)
             {
-                return Results.BadRequest();
+                return false;
             }
-
-            return await proof.TryVerifyAsync(http) ? Results.NoContent() : Results.StatusCode(StatusCodes.Status403Forbidden);
         }
     }
 }
