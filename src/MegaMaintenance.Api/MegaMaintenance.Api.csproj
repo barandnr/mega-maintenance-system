@@ -5,6 +5,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MegaMaintenance.UnitTests" />
     <InternalsVisibleTo Include="MegaMaintenance.IntegrationTests" />
+    <InternalsVisibleTo Include="PostgresNativeVerifier" />
     <ProjectReference Include="../MegaMaintenance.Application/MegaMaintenance.Application.csproj" />
     <ProjectReference Include="../MegaMaintenance.Infrastructure/MegaMaintenance.Infrastructure.csproj" />
   </ItemGroup>

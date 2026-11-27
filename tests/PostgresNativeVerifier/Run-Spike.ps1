@@ -1,4 +1,7 @@
-param([string]$PostgresBin = 'C:/Program Files/PostgreSQL/18/bin')
+param(
+    [string]$PostgresBin = 'C:/Program Files/PostgreSQL/18/bin',
+    [switch]$IncludeHttpsA2
+)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -86,6 +89,9 @@ if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '\(PostgreSQL\) 18\.7(?:\s|$)')
 }
 
 $project = Join-Path $PSScriptRoot 'PostgresNativeVerifier.csproj'
+if ($IncludeHttpsA2) {
+    Invoke-Checked 'dotnet' @('dev-certs', 'https', '--check', '--trust')
+}
 Invoke-Checked 'dotnet' @('restore', $project, '--locked-mode')
 Invoke-Checked 'dotnet' @('build', $project, '--configuration', 'Release', '--no-restore')
 
@@ -133,7 +139,9 @@ try {
     Start-SpikePostgres $run -MaxConnections 24 -SuppressErrorStatements
 
     $assembly = Join-Path $PSScriptRoot 'bin/Release/net10.0/PostgresNativeVerifier.dll'
-    $password | & dotnet $assembly $PostgresBin $runRoot $run.Id "$($run.Port)"
+    $workerArgs = @($assembly, $PostgresBin, $runRoot, $run.Id, "$($run.Port)")
+    if ($IncludeHttpsA2) { $workerArgs += '--https-a2' }
+    $password | & dotnet @workerArgs
     if ($LASTEXITCODE -ne 0) { throw 'The isolated native verifier checks failed.' }
     $workerCompleted = $true
 } finally {
