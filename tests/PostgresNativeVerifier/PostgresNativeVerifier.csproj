@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+    <ProjectReference Include="../../src/MegaMaintenance.Application/MegaMaintenance.Application.csproj" />
+    <Compile Include="../PostgresHmacFeasibility/Checks.cs" Link="Checks.cs" />
+    <Using Include="PostgresHmacFeasibility" />
+    <None Update="Verifier.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
