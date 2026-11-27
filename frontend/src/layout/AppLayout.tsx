@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronRight, Menu } from 'lucide-react'
+import { ChevronRight, FlaskConical, Menu } from 'lucide-react'
+import { useDemoAuth } from '@/auth/demo-auth-context'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -8,18 +9,43 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
+import { useRouter } from '@/router/router-context'
+import { getRouteTitle, ROUTES } from '@/router/routes'
 import { ThemeToggle } from '@/theme/ThemeToggle'
 import { Navigation } from './Navigation'
 import { Brand } from './Brand'
 
-export function AppLayout({ children }: { children: ReactNode }) {
+function MobileNavigation() {
   const [menuOpen, setMenuOpen] = useState(false)
+
+  return (
+    <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+      <SheetTrigger asChild>
+        <Button variant="outline" size="icon" className="shrink-0 lg:hidden" aria-label="Menüyü aç">
+          <Menu aria-hidden="true" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent className="border-0 p-0">
+        <SheetTitle className="sr-only">Çalışma alanı menüsü</SheetTitle>
+        <SheetDescription className="sr-only">
+          Ana panel, sistem durumu ve geliştirilmesi planlanan modüller.
+        </SheetDescription>
+        <Navigation onNavigate={() => setMenuOpen(false)} />
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+export function AppLayout({ children }: { children: ReactNode }) {
+  const { pathname } = useRouter()
+  const { session } = useDemoAuth()
+  const pageTitle = getRouteTitle(pathname)
 
   return (
     <div className="min-h-dvh">
       <a
         href="#main-content"
-        className="fixed top-3 left-3 z-[100] -translate-y-24 rounded-md bg-primary px-4 py-3 text-sm text-primary-foreground focus:translate-y-0"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-3 focus:text-sm focus:text-primary-foreground"
       >
         İçeriğe geç
       </a>
@@ -33,40 +59,23 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh flex-col lg:ml-[272px]">
         <header className="flex h-[72px] shrink-0 lg:h-[84px] items-center justify-between gap-4 border-b bg-card px-5 sm:px-8 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
-            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-              <SheetTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="shrink-0 lg:hidden"
-                  aria-label="Menüyü aç"
-                >
-                  <Menu aria-hidden="true" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent className="border-0 p-0">
-                <SheetTitle className="sr-only">Çalışma alanı menüsü</SheetTitle>
-                <SheetDescription className="sr-only">
-                  Genel bakış ve geliştirilmesi planlanan modüller.
-                </SheetDescription>
-                <Navigation onNavigate={() => setMenuOpen(false)} />
-              </SheetContent>
-            </Sheet>
+            <MobileNavigation key={pathname} />
             <div className="lg:hidden">
-              <Brand compact />
+              <Brand compact href={ROUTES.dashboard} />
             </div>
             <div className="hidden min-w-0 items-center gap-3 text-[13px] lg:flex">
               <span className="text-muted-foreground">Çalışma Alanı</span>
               <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              <span className="truncate font-bold text-heading">
-                {window.location.pathname === '/' ? 'Genel Bakış' : 'Sayfa bulunamadı'}
-              </span>
+              <span className="truncate font-bold text-heading">{pageTitle}</span>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden border-r pr-4 text-[12px] text-secondary-text md:inline">
-              MEGA Maintenance System
-            </span>
+          <div className="flex min-w-0 items-center gap-3">
+            {session ? (
+              <span className="hidden min-w-0 items-center gap-1.5 rounded-full border bg-accent px-3 py-1 text-[11px] font-bold text-secondary-text md:inline-flex">
+                <FlaskConical size={12} aria-hidden="true" />
+                <span className="truncate">Demo Oturum · {session.displayName}</span>
+              </span>
+            ) : null}
             <ThemeToggle />
           </div>
         </header>
@@ -80,7 +89,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </main>
         <footer className="mx-5 flex flex-wrap items-center justify-between gap-2 border-t py-5 text-[11px] text-muted-foreground sm:mx-8 lg:mx-10">
           <span>MEGA Maintenance System</span>
-          <span>İlk arayüz altyapısı</span>
+          <span>Prototip önizleme arayüzü — Demo Modu</span>
         </footer>
       </div>
     </div>

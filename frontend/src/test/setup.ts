@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 
 beforeEach(() => {
+  vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal(
     'matchMedia',
     vi.fn((query: string) => ({
@@ -22,6 +23,7 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
   localStorage.clear()
+  sessionStorage.clear()
   document.documentElement.classList.remove('dark')
   window.history.replaceState(null, '', '/')
 })

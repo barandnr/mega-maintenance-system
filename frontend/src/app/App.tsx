@@ -1,28 +1,82 @@
+import { useEffect, useRef } from 'react'
 import { ArrowLeft, FileQuestion } from 'lucide-react'
+import { DemoAuthProvider } from '@/auth/DemoAuthProvider'
+import { useDemoAuth } from '@/auth/demo-auth-context'
+import { LoginPage } from '@/auth/LoginPage'
 import { Button } from '@/components/ui/button'
-import { AppLayout } from '@/layout/AppLayout'
+import { DashboardPage } from '@/dashboard/DashboardPage'
 import { HealthPage } from '@/health/HealthPage'
+import { AppLayout } from '@/layout/AppLayout'
+import { RouteLink } from '@/router/RouteLink'
+import { RouterProvider } from '@/router/RouterProvider'
+import { useRouter } from '@/router/router-context'
+import { getRouteTitle, ROUTES, type AppRoutePath } from '@/router/routes'
 
-export function App() {
+function AppRoutes() {
+  const { pathname, navigate } = useRouter()
+  const { session } = useDemoAuth()
+  const previousPath = useRef<string | null>(pathname)
+  const requiresDemoSession = pathname === ROUTES.dashboard || pathname === ROUTES.systemHealth
+  let redirect: AppRoutePath | null = null
+  if (!session && requiresDemoSession) {
+    redirect = ROUTES.login
+  } else if (session && pathname === ROUTES.login) {
+    redirect = ROUTES.dashboard
+  }
+
+  useEffect(() => {
+    if (redirect) navigate(redirect, { replace: true })
+  }, [navigate, redirect])
+
+  useEffect(() => {
+    if (redirect) {
+      previousPath.current = null
+      return
+    }
+    document.title = `${getRouteTitle(pathname)} | MEGA Maintenance System`
+    if (previousPath.current === pathname) return
+
+    previousPath.current = pathname
+    document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true })
+  }, [pathname, redirect])
+
+  if (redirect) return null
+  if (pathname === ROUTES.login) return <LoginPage />
+
+  const returnHref = session ? ROUTES.dashboard : ROUTES.login
+  const returnLabel = session ? 'Ana panele dön' : 'Giriş ekranına dön'
+
   return (
     <AppLayout>
-      {window.location.pathname === '/' ? (
+      {pathname === ROUTES.dashboard ? (
+        <DashboardPage />
+      ) : pathname === ROUTES.systemHealth ? (
         <HealthPage />
       ) : (
         <section className="surface p-8">
           <FileQuestion className="mb-5 text-muted-foreground" aria-hidden="true" />
-          <h1 className="text-2xl font-semibold">Sayfa bulunamadı</h1>
+          <h1 tabIndex={-1} className="text-2xl font-semibold">Sayfa bulunamadı</h1>
           <p className="mt-3 text-sm text-muted-foreground">
             Bu adreste kullanılabilir bir sayfa bulunmuyor.
           </p>
           <Button asChild className="mt-6">
-            <a href="/">
+            <RouteLink href={returnHref}>
               <ArrowLeft aria-hidden="true" />
-              Genel bakışa dön
-            </a>
+              {returnLabel}
+            </RouteLink>
           </Button>
         </section>
       )}
     </AppLayout>
+  )
+}
+
+export function App() {
+  return (
+    <RouterProvider>
+      <DemoAuthProvider>
+        <AppRoutes />
+      </DemoAuthProvider>
+    </RouterProvider>
   )
 }
