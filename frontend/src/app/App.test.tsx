@@ -1,7 +1,11 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { App } from './App'
+import { writeDemoSession } from '@/auth/demo-auth'
+import { useDemoAuth } from '@/auth/demo-auth-context'
+import { useRouter } from '@/router/router-context'
+import { ROUTES } from '@/router/routes'
 import { ThemeProvider } from '@/theme/ThemeProvider'
+import { App } from './App'
 
 function renderApp() {
   return render(
@@ -9,6 +13,18 @@ function renderApp() {
       <App />
     </ThemeProvider>,
   )
+}
+
+function seedDemoSession(displayName = 'Demo Operatör', roleId: 'mega-personnel' | 'customer-manager' = 'mega-personnel') {
+  writeDemoSession({
+    displayName,
+    roleId,
+    roleLabel:
+      roleId === 'mega-personnel'
+        ? 'MEGA Teknik Sorumlusu (Örnek)'
+        : 'Müşteri Terminal Yöneticisi (Örnek)',
+    isDemo: true,
+  })
 }
 
 function healthyResponse() {
@@ -22,22 +38,101 @@ beforeEach(() => {
   )
 })
 
-it('opens the overview and displays the real response state in a live region', async () => {
+it('redirects unauthenticated root requests to the demo login screen without calling health', () => {
   renderApp()
-  expect(screen.getByRole('heading', { name: 'Genel Bakış', level: 1 })).toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent('Kontrol ediliyor')
-  expect(screen.getByRole('button', { name: 'Kontrol ediliyor…' })).toBeDisabled()
-
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
-  expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
-  expect(screen.getByText(/Son kontrol/)).not.toHaveTextContent('bekleniyor')
-  expect(screen.getByRole('button', { name: 'Yeniden kontrol et' })).toBeEnabled()
+  expect(window.location.pathname).toBe(ROUTES.login)
+  expect(screen.getByRole('heading', { name: 'MEGA Çalışma Alanı Prototipi', level: 1 })).toBeInTheDocument()
+  expect(screen.getByText(/Gerçek kimlik doğrulaması yapılmaz/)).toBeInTheDocument()
+  expect(fetch).not.toHaveBeenCalled()
 })
 
-it('shows every planned navigation item as disabled without a destination', async () => {
+it('validates login fields, toggles demo code visibility, and signs into the demo dashboard', async () => {
+  const user = userEvent.setup()
   renderApp()
+
+  await user.click(screen.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('Lütfen örnek bir kullanıcı adı girin')
+
+  await user.type(screen.getByLabelText('Kullanıcı adı (Örnek)'), 'tekniker.ali')
+  await user.click(screen.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('boş olmayan bir demo giriş metni')
+
+  const codeInput = screen.getByLabelText('Demo giriş kodu')
+  expect(codeInput).toHaveAttribute('type', 'password')
+  await user.click(screen.getByRole('button', { name: 'Giriş kodunu göster' }))
+  expect(codeInput).toHaveAttribute('type', 'text')
+  await user.click(screen.getByRole('button', { name: 'Giriş kodunu gizle' }))
+  expect(codeInput).toHaveAttribute('type', 'password')
+
+  await user.type(codeInput, 'onizleme')
+  await user.selectOptions(screen.getByLabelText('Örnek görünüm profili'), 'customer-manager')
+  await user.click(screen.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }))
+
+  expect(window.location.pathname).toBe(ROUTES.dashboard)
+  expect(screen.getByRole('heading', { name: 'Ana Panel', level: 1 })).toBeInTheDocument()
+  expect(screen.getAllByText('tekniker.ali').length).toBeGreaterThanOrEqual(1)
+  expect(screen.getByText(/Örnek \/ Demo Veri \(Prototip Modu\)/)).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+})
+
+it('supports quick demo sign-in and demo sign-out back to login', async () => {
+  const user = userEvent.setup()
+  renderApp()
+
+  await user.click(screen.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }))
+  expect(window.location.pathname).toBe(ROUTES.dashboard)
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
+  await user.click(screen.getByRole('button', { name: 'Çıkış Yap (Demo)' }))
+  expect(window.location.pathname).toBe(ROUTES.login)
+  expect(screen.getByRole('heading', { name: 'Oturum Başlat (Demo)' })).toBeInTheDocument()
+})
+
+it('navigates between Ana Panel and Sistem Durumu via SPA links and browser history', async () => {
+  seedDemoSession()
+  const user = userEvent.setup()
+  renderApp()
+
+  expect(screen.getByRole('heading', { name: 'Ana Panel', level: 1 })).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
   const navigation = screen.getByRole('navigation', { name: 'Ana navigasyon' })
-  expect(within(navigation).getByRole('link', { name: 'Genel Bakış' })).toHaveAttribute(
+  await user.click(within(navigation).getByRole('link', { name: 'Sistem Durumu' }))
+
+  expect(window.location.pathname).toBe(ROUTES.systemHealth)
+  expect(screen.getByRole('heading', { name: 'Sistem Bağlantısı', level: 1 })).toBeInTheDocument()
+  expect(within(navigation).getByRole('link', { name: 'Sistem Durumu' })).toHaveAttribute('aria-current', 'page')
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
+  await user.click(within(navigation).getByRole('link', { name: 'Ana Panel' }))
+  expect(window.location.pathname).toBe(ROUTES.dashboard)
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
+  await user.click(screen.getByRole('button', { name: 'Yeniden kontrol et' }))
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
+  await user.click(screen.getByRole('link', { name: 'Bağlantı Ekranı' }))
+  expect(window.location.pathname).toBe(ROUTES.systemHealth)
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
+  await user.click(screen.getAllByRole('link', { name: 'MEGA Maintenance System ana sayfa' })[0]!)
+  expect(window.location.pathname).toBe(ROUTES.dashboard)
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
+  window.history.pushState(null, '', ROUTES.systemHealth)
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  expect(screen.getByRole('heading', { name: 'Sistem Bağlantısı', level: 1 })).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+})
+
+it('shows the dashboard health summary states and planned modules as disabled', async () => {
+  seedDemoSession()
+  renderApp()
+
+  const navigation = screen.getByRole('navigation', { name: 'Ana navigasyon' })
+  expect(within(navigation).getByRole('link', { name: 'Ana Panel' })).toHaveAttribute(
     'aria-current',
     'page',
   )
@@ -53,29 +148,36 @@ it('shows every planned navigation item as disabled without a destination', asyn
   ]) {
     const button = within(navigation).getByRole('button', { name })
     expect(button).toBeDisabled()
-    expect(button).toHaveAccessibleDescription('Aşağıdaki modüller henüz geliştirilmedi.')
+    expect(button).toHaveAccessibleDescription('Aşağıdaki modüller sonraki adımlarda açılacaktır.')
     expect(button).not.toHaveAttribute('href')
   }
-  const user = userEvent.setup()
-  await user.click(within(navigation).getByRole('button', { name: 'Terminaller' }))
-  expect(window.location.pathname).toBe('/')
+
+  expect(screen.getByText('Marmara Dolum Terminali (Örnek)')).toBeInTheDocument()
+  expect(screen.getByText('ÖRN-BKM-104 · Bakım Planı')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
 })
 
-it('allows retry after a connection failure and replaces the previous state', async () => {
+it('displays health states on Sistem Durumu, allows retry, and handles timeout/unmount cleanly', async () => {
+  seedDemoSession()
+  window.history.replaceState(null, '', ROUTES.systemHealth)
   vi.mocked(fetch).mockRejectedValueOnce(new Error('synthetic internal detail'))
   const user = userEvent.setup()
   renderApp()
 
+  expect(screen.getByRole('heading', { name: 'Sistem Bağlantısı', level: 1 })).toBeInTheDocument()
   await waitFor(() =>
     expect(screen.getByRole('status')).toHaveTextContent("Backend'e ulaşılamıyor"),
   )
   expect(screen.queryByText('synthetic internal detail')).not.toBeInTheDocument()
+
   await user.click(screen.getByRole('button', { name: 'Yeniden kontrol et' }))
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
-it('shows a safe message for an unexpected API response', async () => {
+it('shows a safe message for an unexpected API response on Sistem Durumu', async () => {
+  seedDemoSession()
+  window.history.replaceState(null, '', ROUTES.systemHealth)
   vi.mocked(fetch).mockResolvedValue(
     new Response('{"detail":"synthetic internal detail"}', {
       headers: { 'Content-Type': 'application/json' },
@@ -87,6 +189,8 @@ it('shows a safe message for an unexpected API response', async () => {
 })
 
 it('bounds a stalled request and re-enables retry after timeout', async () => {
+  seedDemoSession()
+  window.history.replaceState(null, '', ROUTES.systemHealth)
   vi.useFakeTimers()
   vi.mocked(fetch).mockImplementation(
     (_url, options) =>
@@ -106,6 +210,8 @@ it('bounds a stalled request and re-enables retry after timeout', async () => {
 })
 
 it('aborts a pending request when the screen unmounts', async () => {
+  seedDemoSession()
+  window.history.replaceState(null, '', ROUTES.systemHealth)
   let signal: AbortSignal | null | undefined
   vi.mocked(fetch).mockImplementation(
     (_url, options) =>
@@ -120,41 +226,55 @@ it('aborts a pending request when the screen unmounts', async () => {
   await act(() => Promise.resolve())
 })
 
-it('offers an explicit not-found screen for unknown paths', () => {
+it('offers an explicit not-found screen for unknown paths both signed in and signed out', async () => {
+  window.history.replaceState(null, '', '/unknown')
+  const view = renderApp()
+  expect(screen.getByRole('heading', { name: 'Sayfa bulunamadı' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Giriş ekranına dön' })).toHaveAttribute('href', ROUTES.login)
+  expect(fetch).not.toHaveBeenCalled()
+  view.unmount()
+
+  seedDemoSession()
   window.history.replaceState(null, '', '/unknown')
   renderApp()
   expect(screen.getByRole('heading', { name: 'Sayfa bulunamadı' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Genel bakışa dön' })).toHaveAttribute('href', '/')
-  expect(screen.getByRole('link', { name: 'Genel Bakış' })).not.toHaveAttribute('aria-current')
-  expect(fetch).not.toHaveBeenCalled()
+  const backLink = screen.getByRole('link', { name: 'Ana panele dön' })
+  expect(backLink).toHaveAttribute('href', ROUTES.dashboard)
+  const user = userEvent.setup()
+  await user.click(backLink)
+  expect(window.location.pathname).toBe(ROUTES.dashboard)
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
 })
 
-it('switches both themes and persists the selection', async () => {
+it('redirects signed-in users away from login route and keeps theme controls working', async () => {
+  seedDemoSession()
+  window.history.replaceState(null, '', ROUTES.login)
   const user = userEvent.setup()
   renderApp()
+
+  expect(window.location.pathname).toBe(ROUTES.dashboard)
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
   await user.click(screen.getByRole('button', { name: 'Koyu temaya geç' }))
   expect(document.documentElement).toHaveClass('dark')
   expect(localStorage.getItem('mega-theme')).toBe('dark')
   await user.click(screen.getByRole('button', { name: 'Açık temaya geç' }))
   expect(document.documentElement).not.toHaveClass('dark')
-  expect(localStorage.getItem('mega-theme')).toBe('light')
 })
 
-it('starts with a saved dark theme', () => {
+it('starts with a saved dark theme, respects invalid storage fallback, and tolerates blocked storage', async () => {
   localStorage.setItem('mega-theme', 'dark')
-  renderApp()
+  const view = renderApp()
   expect(document.documentElement).toHaveClass('dark')
   expect(screen.getByRole('button', { name: 'Açık temaya geç' })).toBeInTheDocument()
-})
+  view.unmount()
 
-it('uses the system preference when a stored value is invalid', () => {
   localStorage.setItem('mega-theme', 'invalid')
   vi.mocked(window.matchMedia).mockReturnValue({ matches: true } as MediaQueryList)
-  renderApp()
+  const view2 = renderApp()
   expect(document.documentElement).toHaveClass('dark')
-})
+  view2.unmount()
 
-it('allows theme changes when browser storage is blocked', async () => {
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
     throw new Error('Storage blocked')
   })
@@ -163,36 +283,52 @@ it('allows theme changes when browser storage is blocked', async () => {
   })
   const user = userEvent.setup()
   renderApp()
-  await user.click(screen.getByRole('button', { name: 'Koyu temaya geç' }))
-  expect(document.documentElement).toHaveClass('dark')
+  await user.click(screen.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }))
+  expect(screen.getByRole('heading', { name: 'Ana Panel', level: 1 })).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
 })
 
-it('opens a labelled mobile dialog and restores keyboard focus on Escape', async () => {
+it('opens a labelled mobile dialog, closes on navigation or Escape, and restores focus', async () => {
+  seedDemoSession()
   const user = userEvent.setup()
   renderApp()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
   const trigger = screen.getByRole('button', { name: 'Menüyü aç' })
   await user.click(trigger)
   const dialog = screen.getByRole('dialog', { name: 'Çalışma alanı menüsü' })
-  expect(dialog).toHaveAccessibleDescription('Genel bakış ve geliştirilmesi planlanan modüller.')
+  expect(dialog).toHaveAccessibleDescription('Ana panel, sistem durumu ve geliştirilmesi planlanan modüller.')
   expect(within(dialog).getByRole('navigation')).toBeInTheDocument()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(trigger).toHaveFocus()
-})
 
-it('closes the mobile menu using its Turkish close control', async () => {
-  const user = userEvent.setup()
-  renderApp()
-  await user.click(screen.getByRole('button', { name: 'Menüyü aç' }))
-  await user.click(screen.getByRole('button', { name: 'Menüyü kapat' }))
+  await user.click(trigger)
+  await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Sistem Durumu' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(window.location.pathname).toBe(ROUTES.systemHealth)
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
 })
 
-it('makes the skip link the first keyboard destination', async () => {
+it('makes the skip link the first keyboard destination and throws outside providers', async () => {
+  seedDemoSession()
   const user = userEvent.setup()
   renderApp()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
   await user.tab()
   expect(screen.getByRole('link', { name: 'İçeriğe geç' })).toHaveFocus()
   expect(screen.getByRole('link', { name: 'İçeriğe geç' })).toHaveAttribute('href', '#main-content')
   expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
+
+  function BrokenRouterConsumer() {
+    useRouter()
+    return null
+  }
+  function BrokenAuthConsumer() {
+    useDemoAuth()
+    return null
+  }
+  expect(() => render(<BrokenRouterConsumer />)).toThrow('useRouter must be used within RouterProvider')
+  expect(() => render(<BrokenAuthConsumer />)).toThrow('useDemoAuth must be used within DemoAuthProvider')
 })

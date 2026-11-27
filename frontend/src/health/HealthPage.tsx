@@ -13,7 +13,7 @@ export function HealthPage() {
           <p className="mb-2 flex items-center gap-2 text-[11px] font-bold tracking-[0.12em] text-secondary-text">
             <Activity size={14} aria-hidden="true" /> SİSTEM DURUMU
           </p>
-          <h1 className="text-[30px] leading-tight sm:text-[38px]">Genel Bakış</h1>
+          <h1 className="text-[30px] leading-tight sm:text-[38px]">Sistem Bağlantısı</h1>
           <p className="mt-2 max-w-[560px] text-sm leading-6 text-muted-foreground">
             Çalışma alanınızın uygulama sunucusu bağlantısını kontrol edin.
           </p>
@@ -41,16 +41,16 @@ export function HealthPage() {
             <Info size={18} aria-hidden="true" />
           </span>
           <h2 id="scope-title" className="text-base">
-            Çalışma alanı hakkında
+            Bağlantı kapsamı hakkında
           </h2>
           <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
-            Bu ilk arayüz, sistem bağlantısını izlemek için hazırlandı. İş modülleri geliştirme
-            aşamasında.
+            Bu ekran, ASP.NET Core sunucusunun canlı /api/health yanıtını doğrular. İş verisi
+            yetkileri bu aşamada kapalı tutulur.
           </p>
           <div className="my-5 border-t" />
           <p className="flex items-start gap-2 text-[12px] leading-6 text-muted-foreground">
             <CircleAlert className="mt-1 size-3.5 shrink-0" aria-hidden="true" />
-            Pasif menü öğeleri kullanılabilir sayfa açmaz.
+            Pasif menü öğeleri sonraki adımlarda açılacaktır.
           </p>
         </aside>
       </div>
