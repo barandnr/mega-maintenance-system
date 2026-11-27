@@ -12,8 +12,12 @@ GRANT EXECUTE ON FUNCTION c3a2b_crypto.digest(bytea, text),
 SET LOCAL ROLE c3a2b_owner;
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
+CREATE FUNCTION c3a2b_private.nil_uuid() RETURNS uuid
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path TO pg_catalog, pg_temp
+RETURN '00000000-0000-0000-0000-000000000000'::uuid;
+
 CREATE TABLE c3a2b_private.keys (
-    key_id uuid PRIMARY KEY CHECK (key_id <> '00000000-0000-0000-0000-000000000000'),
+    key_id uuid PRIMARY KEY CHECK (key_id <> c3a2b_private.nil_uuid()),
     audience uuid NOT NULL,
     epoch uuid NOT NULL,
     key_bytes bytea NOT NULL CHECK (pg_catalog.octet_length(key_bytes) = 32),
@@ -25,12 +29,12 @@ CREATE TABLE c3a2b_private.keys (
 
 CREATE TABLE c3a2b_private.actor_sessions (
     login_role name PRIMARY KEY CHECK (login_role IN ('c3a2b_executor', 'c3a2b_history')),
-    executor_id uuid NOT NULL CHECK (executor_id <> '00000000-0000-0000-0000-000000000000'),
-    account_id uuid NOT NULL CHECK (account_id <> '00000000-0000-0000-0000-000000000000'),
-    session_id uuid NOT NULL CHECK (session_id <> '00000000-0000-0000-0000-000000000000'),
-    terminal_id uuid NOT NULL CHECK (terminal_id <> '00000000-0000-0000-0000-000000000000'),
-    organization_id uuid CHECK (organization_id <> '00000000-0000-0000-0000-000000000000'),
-    association_id uuid CHECK (association_id <> '00000000-0000-0000-0000-000000000000'),
+    executor_id uuid NOT NULL CHECK (executor_id <> c3a2b_private.nil_uuid()),
+    account_id uuid NOT NULL CHECK (account_id <> c3a2b_private.nil_uuid()),
+    session_id uuid NOT NULL CHECK (session_id <> c3a2b_private.nil_uuid()),
+    terminal_id uuid NOT NULL CHECK (terminal_id <> c3a2b_private.nil_uuid()),
+    organization_id uuid CHECK (organization_id <> c3a2b_private.nil_uuid()),
+    association_id uuid CHECK (association_id <> c3a2b_private.nil_uuid()),
     active boolean NOT NULL,
     expires_at timestamptz NOT NULL CHECK (pg_catalog.isfinite(expires_at)),
     CHECK ((organization_id IS NULL) = (association_id IS NULL))
@@ -38,9 +42,9 @@ CREATE TABLE c3a2b_private.actor_sessions (
 
 CREATE TABLE c3a2b_private.domain (
     singleton boolean PRIMARY KEY CHECK (singleton),
-    audience uuid NOT NULL CHECK (audience <> '00000000-0000-0000-0000-000000000000'),
-    epoch uuid NOT NULL CHECK (epoch <> '00000000-0000-0000-0000-000000000000'),
-    key_id uuid NOT NULL CHECK (key_id <> '00000000-0000-0000-0000-000000000000'),
+    audience uuid NOT NULL CHECK (audience <> c3a2b_private.nil_uuid()),
+    epoch uuid NOT NULL CHECK (epoch <> c3a2b_private.nil_uuid()),
+    key_id uuid NOT NULL CHECK (key_id <> c3a2b_private.nil_uuid()),
     fenced boolean NOT NULL,
     server_port integer NOT NULL CHECK (server_port BETWEEN 1 AND 65535),
     postmaster_started timestamptz NOT NULL CHECK (pg_catalog.isfinite(postmaster_started))
@@ -117,7 +121,7 @@ SET search_path TO pg_catalog, pg_temp
 AS $payload$
 DECLARE
     length_bytes integer := pg_catalog.octet_length(p_payload);
-    zero_uuid constant bytea := pg_catalog.uuid_send('00000000-0000-0000-0000-000000000000'::uuid);
+    zero_uuid constant bytea := pg_catalog.uuid_send(c3a2b_private.nil_uuid());
     presence integer;
     next_offset integer := 4;
     uuid_bytes bytea;
@@ -228,8 +232,8 @@ RETURN pg_catalog.decode('4d454741413250000001', 'hex')
     || pg_catalog.set_byte(pg_catalog.decode('00', 'hex'), 0, p_challenge.kind)
     || pg_catalog.uuid_send(p_actor.terminal_id)
     || pg_catalog.decode(CASE WHEN p_actor.organization_id IS NOT NULL THEN '03' ELSE '00' END, 'hex')
-    || pg_catalog.uuid_send(COALESCE(p_actor.organization_id, '00000000-0000-0000-0000-000000000000'::uuid))
-    || pg_catalog.uuid_send(COALESCE(p_actor.association_id, '00000000-0000-0000-0000-000000000000'::uuid))
+    || pg_catalog.uuid_send(COALESCE(p_actor.organization_id, c3a2b_private.nil_uuid()))
+    || pg_catalog.uuid_send(COALESCE(p_actor.association_id, c3a2b_private.nil_uuid()))
     || p_challenge.request_digest
     || pg_catalog.int8send(p_challenge.issued_us)
     || pg_catalog.int8send(p_challenge.issued_us + 5000000);
@@ -301,6 +305,10 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path TO pg_catalog, pg_temp
 AS $verify$
 DECLARE
+    hash_algorithm constant text := 'sha256';
+    nonce_sequence constant regclass := 'c3a2b_private.challenge_nonce'::regclass;
+    rejected_state constant text := 'PZ001';
+    rejected_message constant text := 'Scratch proof rejected.';
     gate c3a2b_private.domain%ROWTYPE;
     selected_key c3a2b_private.keys%ROWTYPE;
     actor c3a2b_private.actor_sessions%ROWTYPE;
@@ -328,7 +336,7 @@ BEGIN
         RETURN false;
     END IF;
     BEGIN
-        current_nonce := pg_catalog.currval('c3a2b_private.challenge_nonce'::regclass);
+        current_nonce := pg_catalog.currval(nonce_sequence);
     EXCEPTION WHEN object_not_in_prerequisite_state THEN
         -- DISCARD SEQUENCES can remove backend-local state. Without currval, fail closed.
         RETURN false;
@@ -337,7 +345,7 @@ BEGIN
     IF current_nonce <> challenge.nonce
         OR challenge.issued_us <> c3a2b_private.epoch_us(issued_at)
         OR signed_body <> challenge.body OR p_payload <> challenge.payload
-        OR c3a2b_crypto.digest(p_payload, 'sha256') <> challenge.request_digest THEN
+        OR c3a2b_crypto.digest(p_payload, hash_algorithm) <> challenge.request_digest THEN
         RETURN false;
     END IF;
 
@@ -353,7 +361,7 @@ BEGIN
         RETURN false;
     END IF;
     IF c3a2b_native.equal_tag(
-        c3a2b_crypto.hmac(signed_body, selected_key.key_bytes, 'sha256'), pg_catalog.substr(p_proof, 236, 32)
+        c3a2b_crypto.hmac(signed_body, selected_key.key_bytes, hash_algorithm), pg_catalog.substr(p_proof, 236, 32)
     ) IS NOT TRUE THEN
         RETURN false;
     END IF;
@@ -364,32 +372,32 @@ BEGIN
             WHERE d.singleton AND (d.key_id, d.audience, d.epoch) =
                 (selected_key.key_id, selected_key.audience, selected_key.epoch) FOR SHARE OF d;
         IF NOT FOUND OR gate.fenced OR c3a2b_private.same_instance(gate) IS NOT TRUE THEN
-            RAISE SQLSTATE 'PZ001' USING MESSAGE = 'Scratch proof rejected.';
+            RAISE EXCEPTION USING ERRCODE = rejected_state, MESSAGE = rejected_message;
         END IF;
         SELECT k.* INTO selected_key FROM c3a2b_private.keys k
             WHERE (k.key_id, k.audience, k.epoch) = (gate.key_id, gate.audience, gate.epoch) FOR SHARE OF k;
         IF NOT FOUND OR c3a2b_native.equal_tag(
-            c3a2b_crypto.hmac(signed_body, selected_key.key_bytes, 'sha256'), pg_catalog.substr(p_proof, 236, 32)
+            c3a2b_crypto.hmac(signed_body, selected_key.key_bytes, hash_algorithm), pg_catalog.substr(p_proof, 236, 32)
         ) IS NOT TRUE THEN
-            RAISE SQLSTATE 'PZ001' USING MESSAGE = 'Scratch proof rejected.';
+            RAISE EXCEPTION USING ERRCODE = rejected_state, MESSAGE = rejected_message;
         END IF;
         SELECT a.* INTO actor FROM c3a2b_private.actor_sessions a WHERE a.login_role = SESSION_USER FOR SHARE OF a;
         IF NOT FOUND OR NOT actor.active OR NOT c3a2b_private.actor_matches_operation(actor, challenge.operation)
             OR signed_body <> c3a2b_private.canonical_body(gate, actor, challenge)
             OR NOT c3a2b_private.payload_is_canonical(p_payload, challenge.operation, challenge.kind, actor.terminal_id) THEN
-            RAISE SQLSTATE 'PZ001' USING MESSAGE = 'Scratch proof rejected.';
+            RAISE EXCEPTION USING ERRCODE = rejected_state, MESSAGE = rejected_message;
         END IF;
         observed_at := pg_catalog.clock_timestamp();
         IF observed_at < issued_at OR observed_at >= issued_at + interval '5 seconds' OR observed_at >= actor.expires_at
             OR NOT c3a2b_private.key_is_live(selected_key, issued_at, observed_at) THEN
-            RAISE SQLSTATE 'PZ001' USING MESSAGE = 'Scratch proof rejected.';
+            RAISE EXCEPTION USING ERRCODE = rejected_state, MESSAGE = rejected_message;
         END IF;
     EXCEPTION WHEN SQLSTATE 'PZ001' THEN
         RETURN false;
     END;
 
     -- Advancing currval makes this proof permanently stale on this backend even after rollback.
-    PERFORM pg_catalog.nextval('c3a2b_private.challenge_nonce'::regclass);
+    PERFORM pg_catalog.nextval(nonce_sequence);
     RETURN true;
 END;
 $verify$;
@@ -419,8 +427,8 @@ DECLARE
 BEGIN
     IF SESSION_USER <> 'c3a2b_lifecycle' OR NOT c3a2b_private.supported_transaction()
         OR NOT c3a2b_private.is_loopback_primary()
-        OR p_epoch IS NULL OR p_epoch = '00000000-0000-0000-0000-000000000000'::uuid
-        OR p_key_id IS NULL OR p_key_id = '00000000-0000-0000-0000-000000000000'::uuid THEN
+        OR p_epoch IS NULL OR p_epoch = c3a2b_private.nil_uuid()
+        OR p_key_id IS NULL OR p_key_id = c3a2b_private.nil_uuid() THEN
         RETURN false;
     END IF;
     SELECT d.* INTO gate FROM c3a2b_private.domain d WHERE d.singleton FOR UPDATE OF d;

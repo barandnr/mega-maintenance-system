@@ -1,6 +1,6 @@
 # C1-C.3a.2b — İzole PostgreSQL native HMAC verifier
 
-Başlangıç main SHA’sı `7e4737e421cf762b95f142dc44c0930587987c96`. Uygulama commit’i `838d28c62f9fe08c035339b9a6fe3c0cbc813f66`. Belgeyi içeren son HEAD ve aynı SHA’daki uzak kontroller [görev PR’ında](https://github.com/barandnr/mega-maintenance-system/pulls?q=is%3Apr+head%3Afeature%2Fc1-c3a2b-isolated-native-verifier) izlenir.
+Başlangıç main SHA’sı `7e4737e421cf762b95f142dc44c0930587987c96`. İlk uygulama commit’i `838d28c62f9fe08c035339b9a6fe3c0cbc813f66`. Son HEAD ve aynı SHA’daki uzak kontroller [Draft PR #41’de](https://github.com/barandnr/mega-maintenance-system/pull/41) izlenir.
 
 Bu çalışma [C1-C.3a tasarımının](AUTHORIZATION_C1_C3A_TRUSTED_A2_SIGNER_DESIGN.md) B1 yolunu ve [C1-C.3a.2a HMAC uyumluluğunu](AUTHORIZATION_C1_C3A2A_POSTGRES_HMAC_FEASIBILITY.md) sentetik PostgreSQL’de verifier ve nonce tüketimine taşır. C, E ve ayrı native geliştirme onayları yalnız bu deney kapsamındadır. Production F onayı verilmedi. Production BusinessAccess ve operation catalog kapalıdır.
 
@@ -55,9 +55,10 @@ SQL instance bağı, loopback primary için gerçek port ve `pg_postmaster_start
 | SCRAM/ACL ve lifecycle | `PASS exact ACL manifest and restrictive login boundaries (47 cases)` ve `PASS key, actor, epoch and emergency fence matrix (19 cases)`. |
 | Restart, clone ve cleanup | `PASS same-port restart rejects prior proof and requires fresh epoch/key`, `PASS cold clone on separate port is fenced until fresh epoch/key`, log taraması ve cleanup sonrasında `PASS ISOLATED NATIVE VERIFIER`. Çıkış kodu 0. |
 | Önceki HMAC feasibility | `38 cases` HMAC, `64 cases` ACL ve `9 cases` metadata. Çıkış kodu 0. |
+| Mevcut envelope, payload, trusted actor ve one-shot birim testleri | `Failed: 0, Passed: 144, Skipped: 0`. |
 | Yerel A2, C1-A, B2.7, C2a, C2b ve production default-deny | Ayrı PostgreSQL 18.7 SCRAM loopback kümesinde `Failed: 0, Passed: 17, Skipped: 0`. |
 
-Uygulama regresyonları, `dotnet format`, Backend CI, Frontend CI ve SonarCloud kontrollerinin exact son SHA kanıtları [görev PR’ında](https://github.com/barandnr/mega-maintenance-system/pulls?q=is%3Apr+head%3Afeature%2Fc1-c3a2b-isolated-native-verifier) yer alır. Native ve önceki HMAC harness’leri çözüm ve standart Backend CI dışında ayrı çalıştırılır. Mevcut Backend CI fixture’ı kendi container’ında sentetik trust bağlantıları kullanır. Native verifier’ın ve yerel hedefli PostgreSQL regresyonlarının SCRAM koşuları ayrıdır.
+Uygulama regresyonları, `dotnet format`, Backend CI, Frontend CI ve SonarCloud kontrollerinin exact son SHA kanıtları [görev PR’ında](https://github.com/barandnr/mega-maintenance-system/pull/41) yer alır. Native ve önceki HMAC harness’leri çözüm ve standart Backend CI dışında ayrı çalıştırılır. Mevcut Backend CI fixture’ı kendi container’ında sentetik trust bağlantıları kullanır. Native verifier’ın ve yerel hedefli PostgreSQL regresyonlarının SCRAM koşuları ayrıdır.
 
 ## Paketleme ve C1-C.3a.3 çıkış koşulları
 
