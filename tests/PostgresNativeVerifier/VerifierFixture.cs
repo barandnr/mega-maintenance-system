@@ -26,6 +26,7 @@ internal sealed class VerifierFixture(ScratchCluster cluster, ScratchCredentials
 
     internal NpgsqlConnection Admin { get; } = cluster.BootstrapConnection();
     internal ScratchKey? ActiveKey { get; set; }
+    internal static InventoryProofScope CustomerScope => CurrentScope;
 
     internal void Install(ScratchKey initialKey)
     {
@@ -131,7 +132,14 @@ internal sealed class VerifierFixture(ScratchCluster cluster, ScratchCredentials
         using var row = command.ExecuteReader();
         if (!row.Read())
             return null;
+        var attempt = ReadCurrentChallenge(row, descriptor, kind, payload);
+        Checks.Require(!row.Read(), "The challenge returned more than one row.");
+        return attempt;
+    }
 
+    internal static ProofAttempt ReadCurrentChallenge(NpgsqlDataReader row, InventoryProofOperation descriptor,
+        InventoryReadKind kind, byte[] payload)
+    {
         var domain = new InventoryProofDomain(row.GetGuid(0), row.GetGuid(1), row.GetGuid(2), row.GetGuid(3));
         var issued = DateTimeOffset.UnixEpoch.AddTicks(checked(row.GetInt64(7) * 10));
         var challenge = new InventoryProofChallenge(checked((uint)row.GetInt32(4)),
@@ -140,7 +148,6 @@ internal sealed class VerifierFixture(ScratchCluster cluster, ScratchCredentials
             row.IsDBNull(11) ? null : row.GetGuid(11), row.IsDBNull(12) ? null : row.GetGuid(12));
         var fields = new InventoryProofEnvelope(domain, challenge, row.GetGuid(8), row.GetGuid(9),
             A2ValidationProfile.HttpsMegaSession, descriptor, kind, scope, [.. SHA256.HashData(payload)]);
-        Checks.Require(!row.Read(), "The challenge returned more than one row.");
         return new ProofAttempt(fields, payload);
     }
 

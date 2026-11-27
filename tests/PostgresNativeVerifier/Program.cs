@@ -5,12 +5,13 @@ namespace PostgresNativeVerifier;
 
 internal static class Program
 {
-    private static int Main(string[] arguments)
+    private static async Task<int> Main(string[] arguments)
     {
         var stage = "scratch cluster attestation";
         try
         {
-            Checks.Require(arguments.Length == 4 && Console.IsInputRedirected, "Launch through Run-Spike.ps1.");
+            var includeHttpsA2 = arguments.Length == 5 && arguments[4] == "--https-a2";
+            Checks.Require((arguments.Length == 4 || includeHttpsA2) && Console.IsInputRedirected, "Launch through Run-Spike.ps1.");
             Checks.Require(Guid.TryParseExact(arguments[2], "N", out var runId) && runId != Guid.Empty,
                 "Invalid isolated run identity.");
             Checks.Require(int.TryParse(arguments[3], NumberStyles.None, CultureInfo.InvariantCulture, out var port)
@@ -62,10 +63,18 @@ internal static class Program
             using (var fixture = new VerifierFixture(clone, credentials))
             {
                 fixture.VerifyRuntimeModules();
-                _ = LifecycleCases.VerifyColdFence(fixture, credentials, current, oldProof);
+                var cloneKey = LifecycleCases.VerifyColdFence(fixture, credentials, current, oldProof);
+                Console.WriteLine("PASS cold clone on separate port is fenced until fresh epoch/key");
+                if (includeHttpsA2)
+                {
+                    stage = "real HTTPS A2 and native UOW";
+                    var authConnection = clone.ConnectionSettings(clone.Database, VerifierFixture.General,
+                        credentials.Password(VerifierFixture.General)).ConnectionString;
+                    var cases = await HttpsA2Cases.RunAsync(fixture, authConnection, cloneKey);
+                    Console.WriteLine($"PASS real HTTPS A2 and native UOW ({cases} cases)");
+                }
             }
             clone.Stop();
-            Console.WriteLine("PASS cold clone on separate port is fenced until fresh epoch/key");
 
             stage = "scratch log audit";
             credentials.VerifyCleanLog(primary.Log);
