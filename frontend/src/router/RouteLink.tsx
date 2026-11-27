@@ -7,7 +7,7 @@ interface RouteLinkProps extends Omit<ComponentProps<'a'>, 'href' | 'onClick'> {
   onNavigate?: () => void
 }
 
-export function RouteLink({ href, onNavigate, ...props }: RouteLinkProps) {
+export function RouteLink({ href, onNavigate, ...props }: Readonly<RouteLinkProps>) {
   const { navigate } = useRouter()
 
   return (

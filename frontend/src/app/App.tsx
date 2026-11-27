@@ -10,15 +10,19 @@ import { AppLayout } from '@/layout/AppLayout'
 import { RouteLink } from '@/router/RouteLink'
 import { RouterProvider } from '@/router/RouterProvider'
 import { useRouter } from '@/router/router-context'
-import { getRouteTitle, ROUTES } from '@/router/routes'
+import { getRouteTitle, ROUTES, type AppRoutePath } from '@/router/routes'
 
 function AppRoutes() {
   const { pathname, navigate } = useRouter()
   const { session } = useDemoAuth()
   const previousPath = useRef<string | null>(pathname)
   const requiresDemoSession = pathname === ROUTES.dashboard || pathname === ROUTES.systemHealth
-  const redirect = !session && requiresDemoSession ? ROUTES.login
-    : session && pathname === ROUTES.login ? ROUTES.dashboard : null
+  let redirect: AppRoutePath | null = null
+  if (!session && requiresDemoSession) {
+    redirect = ROUTES.login
+  } else if (session && pathname === ROUTES.login) {
+    redirect = ROUTES.dashboard
+  }
 
   useEffect(() => {
     if (redirect) navigate(redirect, { replace: true })
