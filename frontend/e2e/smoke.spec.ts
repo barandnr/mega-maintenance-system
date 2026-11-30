@@ -49,8 +49,8 @@ test('navigates between Ana Panel and Sistem Durumu, keeps planned modules disab
     'aria-current',
     'page',
   )
+  await expect(navigation.getByRole('link', { name: 'Terminaller' })).toHaveAttribute('href', '/terminaller')
   for (const name of [
-    'Terminaller',
     'Fiziksel Envanter',
     'Yazılım Envanteri',
     'Servis Talepleri',

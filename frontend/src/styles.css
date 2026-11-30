@@ -162,12 +162,12 @@
     font-size: 0.875rem;
     transition: background-color 150ms;
   }
-  .navigation-link[aria-current='page'] {
+  .navigation-link:is([aria-current='page'], [aria-current='location']) {
     background: var(--sidebar-active);
     color: var(--sidebar-active-text);
     font-weight: 700;
   }
-  .navigation-link[aria-current='page']::before {
+  .navigation-link:is([aria-current='page'], [aria-current='location'])::before {
     position: absolute;
     top: 12px;
     bottom: 12px;
@@ -180,7 +180,7 @@
   .navigation-link:hover {
     background: var(--accent);
   }
-  .dark .navigation-link[aria-current='page']::before {
+  .dark .navigation-link:is([aria-current='page'], [aria-current='location'])::before {
     background: var(--primary);
   }
   .surface {

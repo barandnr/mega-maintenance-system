@@ -10,13 +10,25 @@ import { AppLayout } from '@/layout/AppLayout'
 import { RouteLink } from '@/router/RouteLink'
 import { RouterProvider } from '@/router/RouterProvider'
 import { useRouter } from '@/router/router-context'
-import { getRouteTitle, ROUTES, type AppRoutePath } from '@/router/routes'
+import {
+  findDemoTerminalForPath,
+  getRouteTitle,
+  isTerminalDetailPath,
+  ROUTES,
+  type AppRoutePath,
+} from '@/router/routes'
+import { TerminalDetailPage } from '@/terminals/TerminalDetailPage'
+import { TerminalListPage } from '@/terminals/TerminalListPage'
 
 function AppRoutes() {
   const { pathname, navigate } = useRouter()
   const { session } = useDemoAuth()
   const previousPath = useRef<string | null>(pathname)
-  const requiresDemoSession = pathname === ROUTES.dashboard || pathname === ROUTES.systemHealth
+  const requiresDemoSession =
+    pathname === ROUTES.dashboard ||
+    pathname === ROUTES.systemHealth ||
+    pathname === ROUTES.terminals ||
+    isTerminalDetailPath(pathname)
   let redirect: AppRoutePath | null = null
   if (!session && requiresDemoSession) {
     redirect = ROUTES.login
@@ -43,31 +55,35 @@ function AppRoutes() {
   if (redirect) return null
   if (pathname === ROUTES.login) return <LoginPage />
 
-  const returnHref = session ? ROUTES.dashboard : ROUTES.login
-  const returnLabel = session ? 'Ana panele dön' : 'Giriş ekranına dön'
-
   return (
     <AppLayout>
-      {pathname === ROUTES.dashboard ? (
-        <DashboardPage />
-      ) : pathname === ROUTES.systemHealth ? (
-        <HealthPage />
-      ) : (
-        <section className="surface p-8">
-          <FileQuestion className="mb-5 text-muted-foreground" aria-hidden="true" />
-          <h1 tabIndex={-1} className="text-2xl font-semibold">Sayfa bulunamadı</h1>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Bu adreste kullanılabilir bir sayfa bulunmuyor.
-          </p>
-          <Button asChild className="mt-6">
-            <RouteLink href={returnHref}>
-              <ArrowLeft aria-hidden="true" />
-              {returnLabel}
-            </RouteLink>
-          </Button>
-        </section>
-      )}
+      <WorkspacePage pathname={pathname} signedIn={Boolean(session)} />
     </AppLayout>
+  )
+}
+
+function WorkspacePage({ pathname, signedIn }: Readonly<{ pathname: string; signedIn: boolean }>) {
+  if (pathname === ROUTES.dashboard) return <DashboardPage />
+  if (pathname === ROUTES.systemHealth) return <HealthPage />
+  if (pathname === ROUTES.terminals) return <TerminalListPage />
+  if (isTerminalDetailPath(pathname)) {
+    return <TerminalDetailPage terminal={findDemoTerminalForPath(pathname)} />
+  }
+
+  return (
+    <section className="surface p-8">
+      <FileQuestion className="mb-5 text-muted-foreground" aria-hidden="true" />
+      <h1 tabIndex={-1} className="text-2xl font-semibold">Sayfa bulunamadı</h1>
+      <p className="mt-3 text-sm text-muted-foreground">
+        Bu adreste kullanılabilir bir sayfa bulunmuyor.
+      </p>
+      <Button asChild className="mt-6">
+        <RouteLink href={signedIn ? ROUTES.dashboard : ROUTES.login}>
+          <ArrowLeft aria-hidden="true" />
+          {signedIn ? 'Ana panele dön' : 'Giriş ekranına dön'}
+        </RouteLink>
+      </Button>
+    </section>
   )
 }
 

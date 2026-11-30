@@ -1,8 +1,10 @@
 import { createContext, useContext } from 'react'
+import type { AppRouteHref } from './routes'
 
 export interface RouterContextValue {
   pathname: string
-  navigate: (to: string, options?: { replace?: boolean }) => void
+  search: string
+  navigate: (to: AppRouteHref, options?: { replace?: boolean }) => void
 }
 
 export const RouterContext = createContext<RouterContextValue | null>(null)

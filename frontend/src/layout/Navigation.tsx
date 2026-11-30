@@ -16,16 +16,17 @@ import { useDemoAuth } from '@/auth/demo-auth-context'
 import { Button } from '@/components/ui/button'
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
-import { ROUTES } from '@/router/routes'
+import { isTerminalDetailPath, ROUTES } from '@/router/routes'
+import { terminalListHref } from '@/terminals/terminal-filters'
 import { Brand } from './Brand'
 
 const activeRoutes = [
   { label: 'Ana Panel', href: ROUTES.dashboard, icon: LayoutDashboard },
+  { label: 'Terminaller', href: ROUTES.terminals, icon: Building2 },
   { label: 'Sistem Durumu', href: ROUTES.systemHealth, icon: Activity },
 ] as const
 
 const plannedModules = [
-  { label: 'Terminaller', icon: Building2 },
   { label: 'Fiziksel Envanter', icon: HardDrive },
   { label: 'Yazılım Envanteri', icon: MonitorCog },
   { label: 'Servis Talepleri', icon: ClipboardList },
@@ -36,7 +37,7 @@ const plannedModules = [
 ] as const
 
 export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
-  const { pathname, navigate } = useRouter()
+  const { pathname, search, navigate } = useRouter()
   const { session, signOutDemo } = useDemoAuth()
   const availabilityId = useId()
 
@@ -58,19 +59,26 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
         </p>
 
         <ul className="mb-6 space-y-1.5">
-          {activeRoutes.map(({ label, href, icon: Icon }) => (
-            <li key={href}>
-              <RouteLink
-                href={href}
-                onNavigate={onNavigate}
-                aria-current={pathname === href ? 'page' : undefined}
-                className="navigation-link"
-              >
-                <Icon size={18} aria-hidden="true" />
-                {label}
-              </RouteLink>
-            </li>
-          ))}
+          {activeRoutes.map(({ label, href, icon: Icon }) => {
+            const inTerminalSection = href === ROUTES.terminals &&
+              (pathname === ROUTES.terminals || isTerminalDetailPath(pathname))
+            let current: 'page' | 'location' | undefined
+            if (pathname === href) current = 'page'
+            else if (inTerminalSection) current = 'location'
+            return (
+              <li key={href}>
+                <RouteLink
+                  href={inTerminalSection ? terminalListHref(search) : href}
+                  onNavigate={onNavigate}
+                  aria-current={current}
+                  className="navigation-link"
+                >
+                  <Icon size={18} aria-hidden="true" />
+                  {label}
+                </RouteLink>
+              </li>
+            )
+          })}
         </ul>
 
         <p id={availabilityId} className="mb-3 px-4 text-[11px] leading-5 text-muted-foreground">

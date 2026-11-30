@@ -1,18 +1,10 @@
+import { DEMO_TERMINALS } from '@/terminals/demo-terminals'
+
 export interface DemoKpiItem {
   id: string
   label: string
   value: string
   note: string
-}
-
-export interface DemoTerminalSummary {
-  id: string
-  name: string
-  region: string
-  islandCount: number
-  assetCount: number
-  status: 'normal' | 'planned-maintenance' | 'service-open'
-  statusLabel: string
 }
 
 export interface DemoMaintenanceRecord {
@@ -30,19 +22,19 @@ export const DEMO_KPIS: readonly DemoKpiItem[] = [
   {
     id: 'terminals',
     label: 'Örnek Terminaller',
-    value: '4',
+    value: String(DEMO_TERMINALS.length),
     note: 'Sentetik tesis görünümü',
   },
   {
     id: 'islands',
     label: 'Dolum Adaları',
-    value: '18',
-    note: 'Terminal → Ada yapısı',
+    value: String(DEMO_TERMINALS.reduce((total, terminal) => total + terminal.islandCount, 0)),
+    note: 'Sentetik dolum adası sayısı',
   },
   {
     id: 'assets',
     label: 'İzlenen Ekipmanlar',
-    value: '64',
+    value: String(DEMO_TERMINALS.reduce((total, terminal) => total + terminal.assetCount, 0)),
     note: 'Sayaç, pompa ve kontrol birimleri',
   },
   {
@@ -50,45 +42,6 @@ export const DEMO_KPIS: readonly DemoKpiItem[] = [
     label: 'Açık Bakım / Servis',
     value: '7',
     note: '4 planlı bakım · 3 örnek talep',
-  },
-] as const
-
-export const DEMO_TERMINALS: readonly DemoTerminalSummary[] = [
-  {
-    id: 'term-marmara',
-    name: 'Marmara Dolum Terminali (Örnek)',
-    region: 'Kuzeybatı Bölgesi',
-    islandCount: 6,
-    assetCount: 22,
-    status: 'normal',
-    statusLabel: 'Normal Çalışma',
-  },
-  {
-    id: 'term-ege',
-    name: 'Ege Dağıtım Terminali (Örnek)',
-    region: 'Batı Bölgesi',
-    islandCount: 5,
-    assetCount: 18,
-    status: 'planned-maintenance',
-    statusLabel: 'Planlı Bakım',
-  },
-  {
-    id: 'term-karadeniz',
-    name: 'Karadeniz Kıyı Terminali (Örnek)',
-    region: 'Kuzey Bölgesi',
-    islandCount: 4,
-    assetCount: 14,
-    status: 'service-open',
-    statusLabel: 'Servis Kaydı Açık',
-  },
-  {
-    id: 'term-anadolu',
-    name: 'İç Anadolu Depolama Terminali (Örnek)',
-    region: 'Orta Bölge',
-    islandCount: 3,
-    assetCount: 10,
-    status: 'normal',
-    statusLabel: 'Normal Çalışma',
   },
 ] as const
 

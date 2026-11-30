@@ -9,8 +9,10 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
+import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
-import { getRouteTitle, ROUTES } from '@/router/routes'
+import { getRouteTitle, isTerminalDetailPath, ROUTES } from '@/router/routes'
+import { terminalListHref } from '@/terminals/terminal-filters'
 import { ThemeToggle } from '@/theme/ThemeToggle'
 import { Navigation } from './Navigation'
 import { Brand } from './Brand'
@@ -28,7 +30,7 @@ function MobileNavigation() {
       <SheetContent className="border-0 p-0">
         <SheetTitle className="sr-only">Çalışma alanı menüsü</SheetTitle>
         <SheetDescription className="sr-only">
-          Ana panel, sistem durumu ve geliştirilmesi planlanan modüller.
+          Ana panel, terminaller, sistem durumu ve geliştirilmesi planlanan modüller.
         </SheetDescription>
         <Navigation onNavigate={() => setMenuOpen(false)} />
       </SheetContent>
@@ -37,7 +39,7 @@ function MobileNavigation() {
 }
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { pathname } = useRouter()
+  const { pathname, search } = useRouter()
   const { session } = useDemoAuth()
   const pageTitle = getRouteTitle(pathname)
 
@@ -63,11 +65,23 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="lg:hidden">
               <Brand compact href={ROUTES.dashboard} />
             </div>
-            <div className="hidden min-w-0 items-center gap-3 text-[13px] lg:flex">
-              <span className="text-muted-foreground">Çalışma Alanı</span>
-              <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              <span className="truncate font-bold text-heading">{pageTitle}</span>
-            </div>
+            <nav aria-label="Konum yolu" className="hidden min-w-0 text-[13px] lg:block">
+              <ol className="flex items-center gap-3">
+                <li className="shrink-0 text-muted-foreground">Çalışma Alanı</li>
+                {isTerminalDetailPath(pathname) && (
+                  <li className="flex shrink-0 items-center gap-3">
+                    <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <RouteLink href={terminalListHref(search)} className="font-semibold text-secondary-text underline underline-offset-2">
+                      Terminaller
+                    </RouteLink>
+                  </li>
+                )}
+                <li className="flex min-w-0 items-center gap-3">
+                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span aria-current="page" className="truncate font-bold text-heading">{pageTitle}</span>
+                </li>
+              </ol>
+            </nav>
           </div>
           <div className="flex min-w-0 items-center gap-3">
             {session ? (
