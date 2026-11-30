@@ -1,8 +1,9 @@
-import { ArrowLeft, FileQuestion } from 'lucide-react'
+import { ArrowLeft, ArrowRight, FileQuestion, HardDrive } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
-import { fillingIslandListPath } from '@/router/routes'
+import { equipmentListPath, fillingIslandListPath } from '@/router/routes'
+import { getDemoEquipment } from './demo-equipment'
 import type { DemoFillingIsland, DemoTerminalSummary } from './demo-terminals'
 import { readTerminalFilters, terminalPathWithFilters } from './terminal-filters'
 
@@ -11,7 +12,8 @@ export function FillingIslandDetailPage({
   island,
 }: Readonly<{ terminal: DemoTerminalSummary; island: DemoFillingIsland | undefined }>) {
   const { search } = useRouter()
-  const listHref = terminalPathWithFilters(fillingIslandListPath(terminal.id), readTerminalFilters(search))
+  const filters = readTerminalFilters(search)
+  const listHref = terminalPathWithFilters(fillingIslandListPath(terminal.id), filters)
 
   return (
     <>
@@ -34,6 +36,23 @@ export function FillingIslandDetailPage({
             Bu terminalde adresle eşleşen örnek ada kaydı yok.
           </p>
         </section>
+      )}
+      {island && (
+        <RouteLink
+          href={terminalPathWithFilters(equipmentListPath(terminal.id, island.id), filters)}
+          className="surface mb-5 flex max-w-md items-center gap-3 p-5 transition-colors hover:border-brand/60 hover:underline"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-brand dark:text-primary">
+            <HardDrive size={18} aria-hidden="true" />
+          </span>
+          <dl className="min-w-0 flex-1">
+            <dt className="text-sm font-semibold text-muted-foreground">Ekipmanlar</dt>
+            <dd className="mt-1 text-2xl font-bold leading-none text-heading">
+              {getDemoEquipment(terminal.id, island.id).length}
+            </dd>
+          </dl>
+          <ArrowRight size={18} className="shrink-0 text-secondary-text" aria-hidden="true" />
+        </RouteLink>
       )}
       <Button asChild variant="outline">
         <RouteLink href={listHref}>

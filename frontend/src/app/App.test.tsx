@@ -279,6 +279,85 @@ it.each(['mega-personnel', 'customer-manager'] as const)('shows the same island 
   expect(fetch).not.toHaveBeenCalled()
 })
 
+it.each([
+  ['term-marmara', 22],
+  ['term-ege', 18],
+  ['term-karadeniz', 14],
+  ['term-anadolu', 10],
+] as const)('opens every %s equipment link from its terminal summary', async (id, count) => {
+  seedDemoSession()
+  window.history.replaceState(null, '', `/terminaller/${id}`)
+  const user = userEvent.setup()
+  renderApp()
+
+  const main = within(screen.getByRole('main'))
+  const summary = main.getByRole('link', { name: /Ekipmanlar/ })
+  expect(within(summary).getByText(String(count), { exact: true })).toBeInTheDocument()
+  await user.click(summary)
+  const path = `/terminaller/${id}/ekipmanlar`
+  expect(window.location.pathname).toBe(path)
+  expect(main.getByRole('heading', { name: 'Ekipmanlar', level: 1 })).toHaveFocus()
+  const list = within(main.getByRole('list', { name: 'Ekipman kayıtları' }))
+  const links = list.getAllByRole('link')
+  expect(links).toHaveLength(count)
+  const hrefs = links.map((link) => link.getAttribute('href'))
+  expect(new Set(hrefs).size).toBe(count)
+  for (const href of hrefs) {
+    expect(href).toMatch(new RegExp(`^${path}/eq-\\d{3}$`))
+  }
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it.each(['mega-personnel', 'customer-manager'] as const)('shows both non-island equipment cases to %s', async (profile) => {
+  seedDemoSession('Demo Operatör', profile)
+  window.history.replaceState(null, '', '/terminaller/term-ege/ekipmanlar')
+  const user = userEvent.setup()
+  renderApp()
+
+  const main = within(screen.getByRole('main'))
+  const detailCases = [
+    ['039', 'Ada ataması yok'],
+    ['040', 'Kurulum konumu bilinmiyor'],
+  ] as const
+  for (const [number, label] of detailCases) {
+    await user.click(main.getByRole('link', { name: new RegExp(`^Örnek Ekipman ${number}`) }))
+    expect(window.location.pathname).toBe(`/terminaller/term-ege/ekipmanlar/eq-${number}`)
+    expect(main.getByRole('heading', { name: `Örnek Ekipman ${number}`, level: 1 })).toHaveFocus()
+    expect(main.getByText(label, { exact: true })).toBeInTheDocument()
+    await user.click(main.getByRole('link', { name: 'Ekipmanlara dön' }))
+  }
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['/terminaller/yok/ekipmanlar', 'Terminal bulunamadı', 'Terminallere dön', '/terminaller'],
+  ['/terminaller/term-marmara/dolum-adalari/ege-ada-01/ekipmanlar', 'Dolum adası bulunamadı', 'Dolum adalarına dön', '/terminaller/term-marmara/dolum-adalari'],
+  ['/terminaller/term-ege/ekipmanlar/eq-001', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/ekipmanlar'],
+  ['/terminaller/term-ege/ekipmanlar/yok', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/ekipmanlar'],
+  ['/terminaller/term-ege/dolum-adalari/ege-ada-02/ekipmanlar/eq-023', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/dolum-adalari/ege-ada-02/ekipmanlar'],
+  ['/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar/eq-039', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar'],
+  ['/terminaller/term-ege/ekipmanlar/eq-023/fazla', 'Terminal bulunamadı', 'Terminallere dön', '/terminaller'],
+] as const)('handles the invalid equipment address %s in its own scope', (url, heading, label, back) => {
+  seedDemoSession()
+  window.history.replaceState(null, '', url + '?q=BATI&durum=planned-maintenance')
+  renderApp()
+
+  const main = within(screen.getByRole('main'))
+  expect(main.getByRole('heading', { name: heading, level: 1 })).toBeInTheDocument()
+  expect(main.getByRole('link', { name: label })).toHaveAttribute('href', back + '?q=BATI&durum=planned-maintenance')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it.each([
+  '/terminaller/term-ege/ekipmanlar',
+  '/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar/eq-023',
+])('preserves the demo sign-in gate for %s', (url) => {
+  window.history.replaceState(null, '', url)
+  renderApp()
+  expect(window.location.pathname).toBe('/giris')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it('combines Turkish terminal or region search with status and can clear an empty result', async () => {
   seedDemoSession()
   window.history.replaceState(null, '', '/terminaller')

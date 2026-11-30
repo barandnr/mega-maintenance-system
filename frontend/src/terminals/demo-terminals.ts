@@ -17,7 +17,6 @@ export interface DemoTerminalSummary {
   readonly region: string
   readonly status: DemoTerminalStatus
   readonly islands: readonly DemoFillingIsland[]
-  readonly assetCount: number
 }
 
 export const DEMO_TERMINALS: readonly DemoTerminalSummary[] = [
@@ -34,7 +33,6 @@ export const DEMO_TERMINALS: readonly DemoTerminalSummary[] = [
       { id: 'marmara-ada-05', name: 'Dolum Adası 5' },
       { id: 'marmara-ada-06', name: 'Dolum Adası 6' },
     ],
-    assetCount: 22,
   },
   {
     id: 'term-ege',
@@ -48,7 +46,6 @@ export const DEMO_TERMINALS: readonly DemoTerminalSummary[] = [
       { id: 'ege-ada-04', name: 'Dolum Adası 4' },
       { id: 'ege-ada-05', name: 'Dolum Adası 5' },
     ],
-    assetCount: 18,
   },
   {
     id: 'term-karadeniz',
@@ -61,7 +58,6 @@ export const DEMO_TERMINALS: readonly DemoTerminalSummary[] = [
       { id: 'karadeniz-ada-03', name: 'Dolum Adası 3' },
       { id: 'karadeniz-ada-04', name: 'Dolum Adası 4' },
     ],
-    assetCount: 14,
   },
   {
     id: 'term-anadolu',
@@ -73,6 +69,5 @@ export const DEMO_TERMINALS: readonly DemoTerminalSummary[] = [
       { id: 'anadolu-ada-02', name: 'Dolum Adası 2' },
       { id: 'anadolu-ada-03', name: 'Dolum Adası 3' },
     ],
-    assetCount: 10,
   },
 ]

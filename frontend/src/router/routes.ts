@@ -3,6 +3,7 @@ import {
   type DemoFillingIsland,
   type DemoTerminalSummary,
 } from '@/terminals/demo-terminals'
+import { getDemoEquipment, type DemoEquipmentEntry } from '@/terminals/demo-equipment'
 
 export const ROUTES = {
   dashboard: '/',
@@ -13,6 +14,7 @@ export const ROUTES = {
 
 const terminalPrefix = `${ROUTES.terminals}/` as const
 const fillingIslandSegment = 'dolum-adalari'
+const equipmentSegment = 'ekipmanlar'
 
 export type TerminalSubpath = `${typeof terminalPrefix}${string}`
 
@@ -24,6 +26,16 @@ type TerminalSubroute =
   | { kind: 'terminal'; terminal: DemoTerminalSummary | undefined }
   | { kind: 'islands'; terminal: DemoTerminalSummary }
   | { kind: 'island'; terminal: DemoTerminalSummary; island: DemoFillingIsland | undefined }
+  | EquipmentSubroute
+
+type EquipmentSubroute =
+  | { kind: 'equipment-list'; terminal: DemoTerminalSummary; island: DemoFillingIsland | undefined }
+  | {
+      kind: 'equipment-detail'
+      terminal: DemoTerminalSummary
+      island: DemoFillingIsland | undefined
+      equipment: DemoEquipmentEntry | undefined
+    }
 
 export function terminalDetailPath(id: string): TerminalSubpath {
   return `${terminalPrefix}${id}`
@@ -37,23 +49,55 @@ export function fillingIslandDetailPath(terminalId: string, islandId: string): T
   return `${fillingIslandListPath(terminalId)}/${islandId}`
 }
 
+export function equipmentListPath(terminalId: string, islandId?: string): TerminalSubpath {
+  const parent = islandId === undefined
+    ? terminalDetailPath(terminalId)
+    : fillingIslandDetailPath(terminalId, islandId)
+  return `${parent}/${equipmentSegment}`
+}
+
+export function equipmentDetailPath(terminalId: string, equipmentId: string, islandId?: string): TerminalSubpath {
+  return `${equipmentListPath(terminalId, islandId)}/${equipmentId}`
+}
+
 export function isTerminalSubpath(pathname: string): pathname is TerminalSubpath {
   return pathname.startsWith(terminalPrefix)
 }
 
 export function resolveTerminalSubroute(pathname: TerminalSubpath): TerminalSubroute {
   const segments = pathname.slice(terminalPrefix.length).split('/')
-  const [terminalId, section, islandId] = segments
+  const [terminalId, section, id, subsection, equipmentId] = segments
   const terminal = DEMO_TERMINALS.find(({ id }) => id === terminalId)
 
   if (segments.length === 1) return { kind: 'terminal', terminal }
-  if (!terminal || section !== fillingIslandSegment || segments.length > 3) {
-    return { kind: 'terminal', terminal: undefined }
+  if (!terminal) return { kind: 'terminal', terminal: undefined }
+  if (section === equipmentSegment && segments.length <= 3) {
+    return resolveEquipmentSubroute(terminal, undefined, id)
   }
-  if (islandId === undefined) return { kind: 'islands', terminal }
+  if (section === fillingIslandSegment && (subsection === undefined || subsection === equipmentSegment) &&
+      segments.length <= 5) {
+    if (id === undefined) return { kind: 'islands', terminal }
+    const island = terminal.islands.find((candidate) => candidate.id === id)
+    if (subsection === undefined || island === undefined) return { kind: 'island', terminal, island }
+    return resolveEquipmentSubroute(terminal, island, equipmentId)
+  }
+  return { kind: 'terminal', terminal: undefined }
+}
 
-  const island = terminal.islands.find(({ id }) => id === islandId)
-  return { kind: 'island', terminal, island }
+function resolveEquipmentSubroute(
+  terminal: DemoTerminalSummary,
+  island: DemoFillingIsland | undefined,
+  equipmentId: string | undefined,
+): EquipmentSubroute {
+  if (equipmentId === undefined) return { kind: 'equipment-list', terminal, island }
+  const equipment = getDemoEquipment(terminal.id, island?.id).find(({ device }) => device.id === equipmentId)
+  return { kind: 'equipment-detail', terminal, island, equipment }
+}
+
+function equipmentTitle(title: string, route: EquipmentSubroute, includeTerminal: boolean): string {
+  if (!includeTerminal) return title
+  const { island, terminal } = route
+  return island ? `${title} · ${island.name} · ${terminal.name}` : `${title} · ${terminal.name}`
 }
 
 function getTerminalSubrouteTitle(route: TerminalSubroute, includeTerminal: boolean): string {
@@ -65,6 +109,11 @@ function getTerminalSubrouteTitle(route: TerminalSubroute, includeTerminal: bool
     case 'island':
       if (!route.island) return 'Dolum adası bulunamadı'
       return includeTerminal ? `${route.island.name} · ${route.terminal.name}` : route.island.name
+    case 'equipment-list':
+      return equipmentTitle('Ekipmanlar', route, includeTerminal)
+    case 'equipment-detail':
+      if (!route.equipment) return 'Ekipman bulunamadı'
+      return equipmentTitle(route.equipment.device.name, route, includeTerminal)
   }
 }
 

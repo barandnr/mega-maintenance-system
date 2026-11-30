@@ -18,6 +18,7 @@ import { useHealth } from '@/health/use-health'
 import { RouteLink } from '@/router/RouteLink'
 import { ROUTES, terminalDetailPath } from '@/router/routes'
 import { DEMO_TERMINALS } from '@/terminals/demo-terminals'
+import { getDemoEquipment } from '@/terminals/demo-equipment'
 import { TerminalStatusBadge } from '@/terminals/TerminalStatusBadge'
 import { DEMO_KPIS, DEMO_MAINTENANCE_RECORDS } from './demo-data'
 
@@ -211,7 +212,7 @@ export function DashboardPage() {
                 <div className="min-w-0">
                   <p className="text-[14px] font-semibold text-heading group-hover:underline">{terminal.name}</p>
                   <p className="mt-1 text-[12px] text-muted-foreground">
-                    {terminal.region} · {terminal.islands.length} dolum adası · {terminal.assetCount}{' '}
+                    {terminal.region} · {terminal.islands.length} dolum adası · {getDemoEquipment(terminal.id).length}{' '}
                     ekipman
                   </p>
                 </div>
