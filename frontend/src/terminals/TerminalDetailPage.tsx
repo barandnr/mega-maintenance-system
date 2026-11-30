@@ -2,7 +2,8 @@ import { ArrowLeft, ArrowRight, FileQuestion, HardDrive, Layers, MapPin, type Lu
 import { Button } from '@/components/ui/button'
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
-import { fillingIslandListPath } from '@/router/routes'
+import { equipmentListPath, fillingIslandListPath } from '@/router/routes'
+import { getDemoEquipment } from './demo-equipment'
 import type { DemoTerminalSummary } from './demo-terminals'
 import { readTerminalFilters, terminalListHref, terminalPathWithFilters } from './terminal-filters'
 import { TerminalStatusBadge } from './TerminalStatusBadge'
@@ -48,6 +49,11 @@ export function TerminalDetailPage({ terminal }: Readonly<{ terminal: DemoTermin
     )
   }
 
+  const filters = readTerminalFilters(search)
+  const equipment = getDemoEquipment(terminal.id)
+  const unassignedCount = equipment.filter(({ placement }) => placement.kind === 'unassigned').length
+  const unknownCount = equipment.filter(({ placement }) => placement.kind === 'unknown').length
+
   return (
     <>
       <header className="surface mb-5 border-t-[3px] border-t-brand p-5 sm:p-7">
@@ -74,15 +80,24 @@ export function TerminalDetailPage({ terminal }: Readonly<{ terminal: DemoTermin
 
       <section aria-label="Terminal envanter özeti" className="mb-5 grid gap-4 sm:grid-cols-2">
         <RouteLink
-          href={terminalPathWithFilters(fillingIslandListPath(terminal.id), readTerminalFilters(search))}
+          href={terminalPathWithFilters(fillingIslandListPath(terminal.id), filters)}
           className="surface flex items-start justify-between gap-3 p-5 transition-colors hover:border-brand/60 hover:underline"
         >
           <InventorySummary label="Dolum Adaları" count={terminal.islands.length} icon={Layers} />
           <ArrowRight size={18} className="mt-3 shrink-0 text-secondary-text" aria-hidden="true" />
         </RouteLink>
-        <div className="surface p-5">
-          <InventorySummary label="Ekipmanlar" count={terminal.assetCount} icon={HardDrive} />
-        </div>
+        <RouteLink
+          href={terminalPathWithFilters(equipmentListPath(terminal.id), filters)}
+          className="surface flex min-w-0 items-start justify-between gap-3 p-5 transition-colors hover:border-brand/60 hover:underline"
+        >
+          <div className="min-w-0">
+            <InventorySummary label="Ekipmanlar" count={equipment.length} icon={HardDrive} />
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">
+              {unassignedCount} cihazın ada ataması yok, {unknownCount} cihazın kurulum konumu bilinmiyor.
+            </p>
+          </div>
+          <ArrowRight size={18} className="mt-3 shrink-0 text-secondary-text" aria-hidden="true" />
+        </RouteLink>
       </section>
       <BackToTerminals />
     </>

@@ -20,6 +20,8 @@ import {
 } from '@/router/routes'
 import { FillingIslandDetailPage } from '@/terminals/FillingIslandDetailPage'
 import { FillingIslandListPage } from '@/terminals/FillingIslandListPage'
+import { EquipmentDetailPage } from '@/terminals/EquipmentDetailPage'
+import { EquipmentListPage } from '@/terminals/EquipmentListPage'
 import { TerminalDetailPage } from '@/terminals/TerminalDetailPage'
 import { TerminalListPage } from '@/terminals/TerminalListPage'
 
@@ -97,6 +99,10 @@ function TerminalSubpage({ pathname }: Readonly<{ pathname: TerminalSubpath }>) 
       return <FillingIslandListPage terminal={route.terminal} />
     case 'island':
       return <FillingIslandDetailPage terminal={route.terminal} island={route.island} />
+    case 'equipment-list':
+      return <EquipmentListPage terminal={route.terminal} island={route.island} />
+    case 'equipment-detail':
+      return <EquipmentDetailPage terminal={route.terminal} island={route.island} equipment={route.equipment} />
   }
 }
 

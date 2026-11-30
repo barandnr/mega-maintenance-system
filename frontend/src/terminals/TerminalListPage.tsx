@@ -5,6 +5,7 @@ import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
 import { ROUTES, terminalDetailPath } from '@/router/routes'
 import { DEMO_TERMINALS, DEMO_TERMINAL_STATUS_LABELS } from './demo-terminals'
+import { getDemoEquipment } from './demo-equipment'
 import { parseTerminalStatus, readTerminalFilters, terminalPathWithFilters } from './terminal-filters'
 import { TerminalStatusBadge } from './TerminalStatusBadge'
 
@@ -121,7 +122,7 @@ export function TerminalListPage() {
                       <Layers size={14} aria-hidden="true" /> {terminal.islands.length} dolum adası
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <HardDrive size={14} aria-hidden="true" /> {terminal.assetCount} ekipman
+                      <HardDrive size={14} aria-hidden="true" /> {getDemoEquipment(terminal.id).length} ekipman
                     </span>
                   </div>
                 </div>

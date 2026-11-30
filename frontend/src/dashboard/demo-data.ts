@@ -1,4 +1,5 @@
 import { DEMO_TERMINALS } from '@/terminals/demo-terminals'
+import { DEMO_EQUIPMENT } from '@/terminals/demo-equipment'
 
 export interface DemoKpiItem {
   id: string
@@ -34,8 +35,8 @@ export const DEMO_KPIS: readonly DemoKpiItem[] = [
   {
     id: 'assets',
     label: 'İzlenen Ekipmanlar',
-    value: String(DEMO_TERMINALS.reduce((total, terminal) => total + terminal.assetCount, 0)),
-    note: 'Sayaç, pompa ve kontrol birimleri',
+    value: String(DEMO_EQUIPMENT.length),
+    note: 'Sentetik terminal envanteri',
   },
   {
     id: 'open-work',

@@ -12,6 +12,8 @@ import {
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
 import {
+  equipmentListPath,
+  fillingIslandDetailPath,
   fillingIslandListPath,
   getRouteTitle,
   isTerminalSubpath,
@@ -57,10 +59,23 @@ function WorkspaceBreadcrumbs() {
       const filters = readTerminalFilters(search)
       const { id, name } = route.terminal
       ancestors.push({ label: name, href: terminalPathWithFilters(terminalDetailPath(id), filters) })
-      if (route.kind === 'island') {
+      const equipmentRoute = route.kind === 'equipment-list' || route.kind === 'equipment-detail'
+      if (route.kind === 'island' || (equipmentRoute && route.island)) {
         ancestors.push({
           label: 'Dolum Adaları',
           href: terminalPathWithFilters(fillingIslandListPath(id), filters),
+        })
+      }
+      if (equipmentRoute && route.island) {
+        ancestors.push({
+          label: route.island.name,
+          href: terminalPathWithFilters(fillingIslandDetailPath(id, route.island.id), filters),
+        })
+      }
+      if (route.kind === 'equipment-detail') {
+        ancestors.push({
+          label: 'Ekipmanlar',
+          href: terminalPathWithFilters(equipmentListPath(id, route.island?.id), filters),
         })
       }
     }
@@ -117,9 +132,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
           <div className="flex min-w-0 items-center gap-3">
             {session ? (
-              <span className="hidden min-w-0 items-center gap-1.5 rounded-full border bg-accent px-3 py-1 text-[11px] font-bold text-secondary-text md:inline-flex">
-                <FlaskConical size={12} aria-hidden="true" />
-                <span className="truncate">Demo Oturum · {session.displayName}</span>
+              <span className="hidden min-w-0 max-w-48 items-center gap-1.5 rounded-full border bg-accent px-3 py-1 text-[11px] font-bold text-secondary-text md:inline-flex">
+                <FlaskConical size={12} className="shrink-0" aria-hidden="true" />
+                <span className="min-w-0 truncate">Demo Oturum · {session.displayName}</span>
               </span>
             ) : null}
             <ThemeToggle />
