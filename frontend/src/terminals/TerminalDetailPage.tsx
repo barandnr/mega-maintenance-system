@@ -18,7 +18,7 @@ function BackToTerminals() {
   )
 }
 
-export function TerminalDetailPage({ terminal }: { terminal: DemoTerminalSummary | undefined }) {
+export function TerminalDetailPage({ terminal }: Readonly<{ terminal: DemoTerminalSummary | undefined }>) {
   if (!terminal) {
     return (
       <section className="surface p-5 sm:p-8">

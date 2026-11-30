@@ -62,7 +62,9 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
           {activeRoutes.map(({ label, href, icon: Icon }) => {
             const inTerminalSection = href === ROUTES.terminals &&
               (pathname === ROUTES.terminals || isTerminalDetailPath(pathname))
-            const current = pathname === href ? 'page' : inTerminalSection ? 'location' : undefined
+            let current: 'page' | 'location' | undefined
+            if (pathname === href) current = 'page'
+            else if (inTerminalSection) current = 'location'
             return (
               <li key={href}>
                 <RouteLink

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { RouterContext } from './router-context'
 
 function normalizePathname(path: string): string {
@@ -33,7 +33,7 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     setLocation(target)
   }, [])
 
-  return (
-    <RouterContext.Provider value={{ ...location, navigate }}>{children}</RouterContext.Provider>
-  )
+  const router = useMemo(() => ({ ...location, navigate }), [location, navigate])
+
+  return <RouterContext.Provider value={router}>{children}</RouterContext.Provider>
 }

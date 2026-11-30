@@ -86,9 +86,9 @@ export function TerminalListPage() {
       </section>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p role="status" className="text-sm font-medium text-muted-foreground">
+        <output htmlFor="terminal-search terminal-status" className="text-sm font-medium text-muted-foreground">
           {terminals.length} terminal
-        </p>
+        </output>
         {(query || status) && (
           <Button type="button" variant="outline" onClick={clearFilters}>
             Filtreleri temizle

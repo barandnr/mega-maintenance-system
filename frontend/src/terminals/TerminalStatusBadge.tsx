@@ -16,7 +16,7 @@ const appearance = {
   },
 } satisfies Record<DemoTerminalStatus, { icon: typeof CheckCircle2; colors: string }>
 
-export function TerminalStatusBadge({ status }: { status: DemoTerminalStatus }) {
+export function TerminalStatusBadge({ status }: Readonly<{ status: DemoTerminalStatus }>) {
   const { icon: Icon, colors } = appearance[status]
 
   return (

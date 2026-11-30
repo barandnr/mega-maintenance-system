@@ -272,7 +272,9 @@ it('reads URL filters, ignores unknown statuses, and removes filters when cleare
   const query = screen.getByRole('searchbox', { name: 'Terminal ara' })
   expect(query).toHaveValue('İÇ ANADOLU')
   expect(screen.getByRole('combobox', { name: 'Durum' })).toHaveValue('')
-  expect(screen.getByRole('status')).toHaveTextContent('1 terminal')
+  const result = screen.getByRole('status')
+  expect(result).toBeInstanceOf(HTMLOutputElement)
+  expect(result).toHaveTextContent('1 terminal')
   expect(screen.getByRole('link', { name: /İç Anadolu Depolama Terminali/ })).toHaveAttribute(
     'href',
     '/terminaller/term-anadolu?q=%C4%B0%C3%87+ANADOLU',

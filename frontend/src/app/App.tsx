@@ -55,35 +55,35 @@ function AppRoutes() {
   if (redirect) return null
   if (pathname === ROUTES.login) return <LoginPage />
 
-  const returnHref = session ? ROUTES.dashboard : ROUTES.login
-  const returnLabel = session ? 'Ana panele dön' : 'Giriş ekranına dön'
-
   return (
     <AppLayout>
-      {pathname === ROUTES.dashboard ? (
-        <DashboardPage />
-      ) : pathname === ROUTES.systemHealth ? (
-        <HealthPage />
-      ) : pathname === ROUTES.terminals ? (
-        <TerminalListPage />
-      ) : isTerminalDetailPath(pathname) ? (
-        <TerminalDetailPage terminal={findDemoTerminalForPath(pathname)} />
-      ) : (
-        <section className="surface p-8">
-          <FileQuestion className="mb-5 text-muted-foreground" aria-hidden="true" />
-          <h1 tabIndex={-1} className="text-2xl font-semibold">Sayfa bulunamadı</h1>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Bu adreste kullanılabilir bir sayfa bulunmuyor.
-          </p>
-          <Button asChild className="mt-6">
-            <RouteLink href={returnHref}>
-              <ArrowLeft aria-hidden="true" />
-              {returnLabel}
-            </RouteLink>
-          </Button>
-        </section>
-      )}
+      <WorkspacePage pathname={pathname} signedIn={Boolean(session)} />
     </AppLayout>
+  )
+}
+
+function WorkspacePage({ pathname, signedIn }: Readonly<{ pathname: string; signedIn: boolean }>) {
+  if (pathname === ROUTES.dashboard) return <DashboardPage />
+  if (pathname === ROUTES.systemHealth) return <HealthPage />
+  if (pathname === ROUTES.terminals) return <TerminalListPage />
+  if (isTerminalDetailPath(pathname)) {
+    return <TerminalDetailPage terminal={findDemoTerminalForPath(pathname)} />
+  }
+
+  return (
+    <section className="surface p-8">
+      <FileQuestion className="mb-5 text-muted-foreground" aria-hidden="true" />
+      <h1 tabIndex={-1} className="text-2xl font-semibold">Sayfa bulunamadı</h1>
+      <p className="mt-3 text-sm text-muted-foreground">
+        Bu adreste kullanılabilir bir sayfa bulunmuyor.
+      </p>
+      <Button asChild className="mt-6">
+        <RouteLink href={signedIn ? ROUTES.dashboard : ROUTES.login}>
+          <ArrowLeft aria-hidden="true" />
+          {signedIn ? 'Ana panele dön' : 'Giriş ekranına dön'}
+        </RouteLink>
+      </Button>
+    </section>
   )
 }
 
