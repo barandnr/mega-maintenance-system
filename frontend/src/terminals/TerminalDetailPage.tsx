@@ -1,9 +1,10 @@
-import { ArrowLeft, FileQuestion, HardDrive, Layers, MapPin } from 'lucide-react'
+import { ArrowLeft, ArrowRight, FileQuestion, HardDrive, Layers, MapPin, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
+import { fillingIslandListPath } from '@/router/routes'
 import type { DemoTerminalSummary } from './demo-terminals'
-import { terminalListHref } from './terminal-filters'
+import { readTerminalFilters, terminalListHref, terminalPathWithFilters } from './terminal-filters'
 import { TerminalStatusBadge } from './TerminalStatusBadge'
 
 function BackToTerminals() {
@@ -18,7 +19,22 @@ function BackToTerminals() {
   )
 }
 
+function InventorySummary({ label, count, icon: Icon }: Readonly<{ label: string; count: number; icon: LucideIcon }>) {
+  return (
+    <dl>
+      <dt className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-brand dark:text-primary">
+          <Icon size={18} aria-hidden="true" />
+        </span>
+        {label}
+      </dt>
+      <dd className="mt-3 text-[30px] font-bold leading-none text-heading">{count}</dd>
+    </dl>
+  )
+}
+
 export function TerminalDetailPage({ terminal }: Readonly<{ terminal: DemoTerminalSummary | undefined }>) {
+  const { search } = useRouter()
   if (!terminal) {
     return (
       <section className="surface p-5 sm:p-8">
@@ -31,11 +47,6 @@ export function TerminalDetailPage({ terminal }: Readonly<{ terminal: DemoTermin
       </section>
     )
   }
-
-  const summaries = [
-    { label: 'Dolum Adaları', count: terminal.islandCount, icon: Layers },
-    { label: 'Ekipmanlar', count: terminal.assetCount, icon: HardDrive },
-  ]
 
   return (
     <>
@@ -61,19 +72,18 @@ export function TerminalDetailPage({ terminal }: Readonly<{ terminal: DemoTermin
         </dl>
       </header>
 
-      <dl aria-label="Terminal envanter özeti" className="mb-5 grid gap-4 sm:grid-cols-2">
-        {summaries.map(({ label, count, icon: Icon }) => (
-          <div key={label} className="surface p-5">
-            <dt className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-brand dark:text-primary">
-                <Icon size={18} aria-hidden="true" />
-              </span>
-              {label}
-            </dt>
-            <dd className="mt-3 text-[30px] font-bold leading-none text-heading">{count}</dd>
-          </div>
-        ))}
-      </dl>
+      <section aria-label="Terminal envanter özeti" className="mb-5 grid gap-4 sm:grid-cols-2">
+        <RouteLink
+          href={terminalPathWithFilters(fillingIslandListPath(terminal.id), readTerminalFilters(search))}
+          className="surface flex items-start justify-between gap-3 p-5 transition-colors hover:border-brand/60 hover:underline"
+        >
+          <InventorySummary label="Dolum Adaları" count={terminal.islands.length} icon={Layers} />
+          <ArrowRight size={18} className="mt-3 shrink-0 text-secondary-text" aria-hidden="true" />
+        </RouteLink>
+        <div className="surface p-5">
+          <InventorySummary label="Ekipmanlar" count={terminal.assetCount} icon={HardDrive} />
+        </div>
+      </section>
       <BackToTerminals />
     </>
   )

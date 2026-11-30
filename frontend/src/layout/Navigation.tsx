@@ -16,7 +16,7 @@ import { useDemoAuth } from '@/auth/demo-auth-context'
 import { Button } from '@/components/ui/button'
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
-import { isTerminalDetailPath, ROUTES } from '@/router/routes'
+import { isTerminalSubpath, ROUTES } from '@/router/routes'
 import { terminalListHref } from '@/terminals/terminal-filters'
 import { Brand } from './Brand'
 
@@ -61,7 +61,7 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
         <ul className="mb-6 space-y-1.5">
           {activeRoutes.map(({ label, href, icon: Icon }) => {
             const inTerminalSection = href === ROUTES.terminals &&
-              (pathname === ROUTES.terminals || isTerminalDetailPath(pathname))
+              (pathname === ROUTES.terminals || isTerminalSubpath(pathname))
             let current: 'page' | 'location' | undefined
             if (pathname === href) current = 'page'
             else if (inTerminalSection) current = 'location'

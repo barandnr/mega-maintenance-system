@@ -221,6 +221,64 @@ it('keeps the existing dashboard totals and opens details from a terminal record
   expect(screen.getByText('22', { exact: true })).toBeInTheDocument()
 })
 
+it.each([
+  ['term-marmara', 'Marmara Dolum Terminali (Örnek)', 6, 'marmara-ada-01'],
+  ['term-ege', 'Ege Dağıtım Terminali (Örnek)', 5, 'ege-ada-01'],
+  ['term-karadeniz', 'Karadeniz Kıyı Terminali (Örnek)', 4, 'karadeniz-ada-01'],
+  ['term-anadolu', 'İç Anadolu Depolama Terminali (Örnek)', 3, 'anadolu-ada-01'],
+] as const)('shows only the %s island records from the terminal summary', async (id, name, count, islandId) => {
+  seedDemoSession()
+  window.history.replaceState(null, '', `/terminaller/${id}`)
+  const user = userEvent.setup()
+  renderApp()
+
+  const main = within(screen.getByRole('main'))
+  expect(main.getByRole('heading', { name, level: 1 })).toBeInTheDocument()
+  const summary = main.getByRole('link', { name: /Dolum Adaları/ })
+  expect(within(summary).getByText(String(count), { exact: true })).toBeInTheDocument()
+  await user.click(summary)
+  expect(window.location.pathname).toBe(`/terminaller/${id}/dolum-adalari`)
+  expect(main.getByRole('heading', { name: 'Dolum Adaları', level: 1 })).toHaveFocus()
+  expect(document.title).toBe(`Dolum Adaları · ${name} | MEGA Maintenance System`)
+  expect(main.getByText(name, { exact: true })).toBeInTheDocument()
+  const list = within(main.getByRole('list', { name: 'Dolum adası kayıtları' }))
+  expect(list.getAllByRole('listitem')).toHaveLength(count)
+  await user.click(list.getByRole('link', { name: 'Dolum Adası 1' }))
+  expect(window.location.pathname).toBe(`/terminaller/${id}/dolum-adalari/${islandId}`)
+  expect(main.getByRole('heading', { name: 'Dolum Adası 1', level: 1 })).toHaveFocus()
+  expect(document.title).toBe(`Dolum Adası 1 · ${name} | MEGA Maintenance System`)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['/terminaller/yok/dolum-adalari', 'Terminal bulunamadı', 'Terminallere dön', '/terminaller'],
+  ['/terminaller/yok/dolum-adalari/ege-ada-01', 'Terminal bulunamadı', 'Terminallere dön', '/terminaller'],
+  ['/terminaller/term-marmara/dolum-adalari/bilinmeyen', 'Dolum adası bulunamadı', 'Dolum adalarına dön', '/terminaller/term-marmara/dolum-adalari'],
+  ['/terminaller/term-marmara/dolum-adalari/ege-ada-01', 'Dolum adası bulunamadı', 'Dolum adalarına dön', '/terminaller/term-marmara/dolum-adalari'],
+  ['/terminaller/term-marmara/dolum-adalari/marmara-ada-01/fazla', 'Terminal bulunamadı', 'Terminallere dön', '/terminaller'],
+] as const)('handles the invalid island address %s', (url, heading, label, back) => {
+  seedDemoSession()
+  window.history.replaceState(null, '', url)
+  renderApp()
+
+  expect(screen.getByRole('heading', { name: heading, level: 1 })).toBeInTheDocument()
+  expect(document.title).toBe(`${heading} | MEGA Maintenance System`)
+  expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', back)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it.each(['mega-personnel', 'customer-manager'] as const)('shows the same island detail to %s', (profile) => {
+  seedDemoSession('Demo Operatör', profile)
+  window.history.replaceState(null, '', '/terminaller/term-ege/dolum-adalari/ege-ada-01')
+  renderApp()
+
+  const main = within(screen.getByRole('main'))
+  expect(main.getByRole('heading', { name: 'Dolum Adası 1', level: 1 })).toBeInTheDocument()
+  expect(main.getByText('Ege Dağıtım Terminali (Örnek)', { exact: true })).toBeInTheDocument()
+  expect(document.title).toBe('Dolum Adası 1 · Ege Dağıtım Terminali (Örnek) | MEGA Maintenance System')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it('combines Turkish terminal or region search with status and can clear an empty result', async () => {
   seedDemoSession()
   window.history.replaceState(null, '', '/terminaller')
@@ -251,7 +309,13 @@ it('combines Turkish terminal or region search with status and can clear an empt
   expect(fetch).not.toHaveBeenCalled()
 })
 
-it.each(['/terminaller', '/terminaller/term-marmara', '/terminaller/%ZZ'])(
+it.each([
+  '/terminaller',
+  '/terminaller/term-marmara',
+  '/terminaller/%ZZ',
+  '/terminaller/term-ege/dolum-adalari',
+  '/terminaller/term-ege/dolum-adalari/ege-ada-01',
+])(
   'redirects signed-out terminal URL %s to demo login without calling the API',
   (path) => {
     window.history.replaceState(null, '', path)
