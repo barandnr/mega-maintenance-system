@@ -175,8 +175,8 @@ it('shows the dashboard health summary states and planned modules as disabled', 
     'aria-current',
     'page',
   )
+  expect(within(navigation).getByRole('link', { name: 'Terminaller' })).toHaveAttribute('href', '/terminaller')
   for (const name of [
-    'Terminaller',
     'Fiziksel Envanter',
     'Yazılım Envanteri',
     'Servis Talepleri',
@@ -194,6 +194,122 @@ it('shows the dashboard health summary states and planned modules as disabled', 
   expect(screen.getByText('Marmara Dolum Terminali (Örnek)')).toBeInTheDocument()
   expect(screen.getByText('ÖRN-BKM-104 · Bakım Planı')).toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+})
+
+it('keeps the existing dashboard totals and opens details from a terminal record', async () => {
+  seedDemoSession()
+  const user = userEvent.setup()
+  renderApp()
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+
+  const summaries = within(screen.getByRole('region', { name: 'Örnek özet göstergeleri' }))
+  for (const [label, value] of [
+    ['Örnek Terminaller', '4'],
+    ['Dolum Adaları', '18'],
+    ['İzlenen Ekipmanlar', '64'],
+    ['Açık Bakım / Servis', '7'],
+  ] as const) {
+    const card = summaries.getByText(label).closest('article')!
+    expect(within(card).getByText(value, { exact: true })).toBeInTheDocument()
+  }
+
+  await user.click(screen.getByRole('link', { name: /Marmara Dolum Terminali/ }))
+  expect(window.location.pathname).toBe('/terminaller/term-marmara')
+  expect(screen.getByRole('heading', { name: 'Marmara Dolum Terminali (Örnek)', level: 1 })).toHaveFocus()
+  expect(document.title).toBe('Marmara Dolum Terminali (Örnek) | MEGA Maintenance System')
+  expect(screen.getByText('6', { exact: true })).toBeInTheDocument()
+  expect(screen.getByText('22', { exact: true })).toBeInTheDocument()
+})
+
+it('combines Turkish terminal or region search with status and can clear an empty result', async () => {
+  seedDemoSession()
+  window.history.replaceState(null, '', '/terminaller')
+  const user = userEvent.setup()
+  renderApp()
+
+  expect(screen.getByRole('heading', { name: 'Terminaller', level: 1 })).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('4 terminal')
+  const query = screen.getByRole('searchbox', { name: 'Terminal ara' })
+  const status = screen.getByRole('combobox', { name: 'Durum' })
+  await user.type(query, '  İÇ ANADOLU  ')
+  expect(screen.getByRole('status')).toHaveTextContent('1 terminal')
+  expect(screen.getByRole('link', { name: /İç Anadolu Depolama Terminali/ })).toBeInTheDocument()
+  await user.clear(query)
+  await user.type(query, 'BATI')
+  expect(screen.getByRole('status')).toHaveTextContent('2 terminal')
+  await user.selectOptions(status, within(status).getByRole('option', { name: 'Planlı Bakım' }))
+  expect(screen.getByRole('status')).toHaveTextContent('1 terminal')
+  expect(screen.getByRole('link', { name: /Ege Dağıtım Terminali/ })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /Marmara Dolum Terminali/ })).not.toBeInTheDocument()
+  await user.selectOptions(status, within(status).getByRole('option', { name: 'Servis Kaydı Açık' }))
+  expect(screen.getByText('Filtrelere uyan terminal bulunamadı.')).toBeInTheDocument()
+  screen.getByRole('button', { name: 'Filtreleri temizle' }).focus()
+  await user.keyboard('{Enter}')
+  expect(query).toHaveValue('')
+  expect(query).toHaveFocus()
+  expect(screen.getByRole('status')).toHaveTextContent('4 terminal')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it.each(['/terminaller', '/terminaller/term-marmara', '/terminaller/%ZZ'])(
+  'redirects signed-out terminal URL %s to demo login without calling the API',
+  (path) => {
+    window.history.replaceState(null, '', path)
+    renderApp()
+
+    expect(window.location.pathname).toBe('/giris')
+    expect(screen.getByRole('heading', { name: 'MEGA Çalışma Alanı Prototipi', level: 1 })).toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
+  },
+)
+
+it('reads URL filters, ignores unknown statuses, and removes filters when cleared', async () => {
+  seedDemoSession()
+  window.history.replaceState(null, '', '/terminaller?q=%C4%B0%C3%87+ANADOLU&durum=bilinmeyen')
+  const user = userEvent.setup()
+  renderApp()
+
+  const query = screen.getByRole('searchbox', { name: 'Terminal ara' })
+  expect(query).toHaveValue('İÇ ANADOLU')
+  expect(screen.getByRole('combobox', { name: 'Durum' })).toHaveValue('')
+  expect(screen.getByRole('status')).toHaveTextContent('1 terminal')
+  expect(screen.getByRole('link', { name: /İç Anadolu Depolama Terminali/ })).toHaveAttribute(
+    'href',
+    '/terminaller/term-anadolu?q=%C4%B0%C3%87+ANADOLU',
+  )
+  await user.click(screen.getByRole('button', { name: 'Filtreleri temizle' }))
+  expect(window.location.search).toBe('')
+  expect(query).toHaveFocus()
+  expect(screen.getByRole('status')).toHaveTextContent('4 terminal')
+})
+
+it.each(['/terminaller/bilinmeyen', '/terminaller/%ZZ', '/terminaller/term-marmara/fazla'])(
+  'offers the terminal list for invalid terminal URL %s',
+  async (path) => {
+    seedDemoSession()
+    window.history.replaceState(null, '', path)
+    const user = userEvent.setup()
+    renderApp()
+
+    expect(screen.getByRole('heading', { name: 'Terminal bulunamadı', level: 1 })).toBeInTheDocument()
+    expect(document.title).toBe('Terminal bulunamadı | MEGA Maintenance System')
+    await user.click(screen.getByRole('link', { name: 'Terminallere dön' }))
+    expect(window.location.pathname).toBe('/terminaller')
+    expect(screen.getByRole('heading', { name: 'Terminaller', level: 1 })).toHaveFocus()
+    expect(fetch).not.toHaveBeenCalled()
+  },
+)
+
+it.each(['mega-personnel', 'customer-manager'] as const)('shows the same synthetic detail for %s', (profile) => {
+  seedDemoSession('Demo Operatör', profile)
+  window.history.replaceState(null, '', '/terminaller/term-karadeniz')
+  renderApp()
+
+  expect(screen.getByRole('heading', { name: 'Karadeniz Kıyı Terminali (Örnek)', level: 1 })).toBeInTheDocument()
+  expect(screen.getByText('Servis Kaydı Açık', { exact: true })).toBeInTheDocument()
+  expect(screen.getByText('4', { exact: true })).toBeInTheDocument()
+  expect(screen.getByText('14', { exact: true })).toBeInTheDocument()
+  expect(fetch).not.toHaveBeenCalled()
 })
 
 it('displays health states on Sistem Durumu, allows retry, and handles timeout/unmount cleanly', async () => {
@@ -336,7 +452,7 @@ it('opens a labelled mobile dialog, closes on navigation or Escape, and restores
   const trigger = screen.getByRole('button', { name: 'Menüyü aç' })
   await user.click(trigger)
   const dialog = screen.getByRole('dialog', { name: 'Çalışma alanı menüsü' })
-  expect(dialog).toHaveAccessibleDescription('Ana panel, sistem durumu ve geliştirilmesi planlanan modüller.')
+  expect(dialog).toHaveAccessibleDescription('Ana panel, terminaller, sistem durumu ve geliştirilmesi planlanan modüller.')
   expect(within(dialog).getByRole('navigation')).toBeInTheDocument()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

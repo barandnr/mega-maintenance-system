@@ -2,9 +2,7 @@ import {
   Activity,
   ArrowRight,
   Building2,
-  CalendarClock,
   CheckCircle2,
-  CircleAlert,
   CircleHelp,
   FlaskConical,
   HardDrive,
@@ -18,13 +16,10 @@ import { Button } from '@/components/ui/button'
 import { useDemoAuth } from '@/auth/demo-auth-context'
 import { useHealth } from '@/health/use-health'
 import { RouteLink } from '@/router/RouteLink'
-import { ROUTES } from '@/router/routes'
-import {
-  DEMO_KPIS,
-  DEMO_MAINTENANCE_RECORDS,
-  DEMO_TERMINALS,
-  type DemoTerminalSummary,
-} from './demo-data'
+import { ROUTES, terminalDetailPath } from '@/router/routes'
+import { DEMO_TERMINALS } from '@/terminals/demo-terminals'
+import { TerminalStatusBadge } from '@/terminals/TerminalStatusBadge'
+import { DEMO_KPIS, DEMO_MAINTENANCE_RECORDS } from './demo-data'
 
 const healthSummary = {
   checking: {
@@ -59,31 +54,6 @@ const kpiIcons = {
   assets: HardDrive,
   'open-work': Wrench,
 } as const
-
-function TerminalStatusBadge({ status, label }: { status: DemoTerminalSummary['status']; label: string }) {
-  if (status === 'normal') {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-secondary-text">
-        <CheckCircle2 size={12} aria-hidden="true" />
-        {label}
-      </span>
-    )
-  }
-  if (status === 'planned-maintenance') {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-heading">
-        <CalendarClock size={12} aria-hidden="true" />
-        {label}
-      </span>
-    )
-  }
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
-      <CircleAlert size={12} aria-hidden="true" />
-      {label}
-    </span>
-  )
-}
 
 export function DashboardPage() {
   const { session } = useDemoAuth()
@@ -222,34 +192,34 @@ export function DashboardPage() {
       <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
         <section aria-labelledby="demo-terminals-title" className="surface p-6">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-            <div>
-              <h2 id="demo-terminals-title" className="text-base">
-                Terminal ve Dolum Adası Özeti (Örnek)
-              </h2>
-              <p className="mt-1 text-[12px] text-muted-foreground">
-                Sonraki adımda Terminal → Dolum Adası → Ekipman detay ekranlarına bağlanacak yapı.
-              </p>
-            </div>
-            <span className="rounded-md bg-accent px-2.5 py-1 text-[10px] font-bold text-secondary-text">
-              ÖRNEK LİSTE
-            </span>
+            <h2 id="demo-terminals-title" className="text-base">
+              Terminal ve Dolum Adası Özeti (Örnek)
+            </h2>
+            <RouteLink href={ROUTES.terminals} className="inline-flex items-center gap-1.5 text-xs font-bold text-secondary-text hover:underline">
+              Tüm terminaller
+              <ArrowRight size={14} aria-hidden="true" />
+            </RouteLink>
           </div>
 
           <div className="space-y-3">
             {DEMO_TERMINALS.map((terminal) => (
-              <div
+              <RouteLink
                 key={terminal.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/60 px-4 py-3.5"
+                href={terminalDetailPath(terminal.id)}
+                className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/60 px-4 py-3.5 hover:border-brand/60"
               >
                 <div className="min-w-0">
-                  <p className="text-[14px] font-semibold text-heading">{terminal.name}</p>
+                  <p className="text-[14px] font-semibold text-heading group-hover:underline">{terminal.name}</p>
                   <p className="mt-1 text-[12px] text-muted-foreground">
                     {terminal.region} · {terminal.islandCount} dolum adası · {terminal.assetCount}{' '}
                     ekipman
                   </p>
                 </div>
-                <TerminalStatusBadge status={terminal.status} label={terminal.statusLabel} />
-              </div>
+                <div className="flex items-center gap-2">
+                  <TerminalStatusBadge status={terminal.status} />
+                  <ArrowRight size={14} className="shrink-0 text-secondary-text" aria-hidden="true" />
+                </div>
+              </RouteLink>
             ))}
           </div>
         </section>

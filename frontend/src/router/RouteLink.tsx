@@ -1,9 +1,9 @@
 import type { ComponentProps } from 'react'
 import { useRouter } from './router-context'
-import type { AppRoutePath } from './routes'
+import type { AppRouteHref } from './routes'
 
 interface RouteLinkProps extends Omit<ComponentProps<'a'>, 'href' | 'onClick'> {
-  href: AppRoutePath
+  href: AppRouteHref
   onNavigate?: () => void
 }
 

@@ -10,13 +10,25 @@ import { AppLayout } from '@/layout/AppLayout'
 import { RouteLink } from '@/router/RouteLink'
 import { RouterProvider } from '@/router/RouterProvider'
 import { useRouter } from '@/router/router-context'
-import { getRouteTitle, ROUTES, type AppRoutePath } from '@/router/routes'
+import {
+  findDemoTerminalForPath,
+  getRouteTitle,
+  isTerminalDetailPath,
+  ROUTES,
+  type AppRoutePath,
+} from '@/router/routes'
+import { TerminalDetailPage } from '@/terminals/TerminalDetailPage'
+import { TerminalListPage } from '@/terminals/TerminalListPage'
 
 function AppRoutes() {
   const { pathname, navigate } = useRouter()
   const { session } = useDemoAuth()
   const previousPath = useRef<string | null>(pathname)
-  const requiresDemoSession = pathname === ROUTES.dashboard || pathname === ROUTES.systemHealth
+  const requiresDemoSession =
+    pathname === ROUTES.dashboard ||
+    pathname === ROUTES.systemHealth ||
+    pathname === ROUTES.terminals ||
+    isTerminalDetailPath(pathname)
   let redirect: AppRoutePath | null = null
   if (!session && requiresDemoSession) {
     redirect = ROUTES.login
@@ -52,6 +64,10 @@ function AppRoutes() {
         <DashboardPage />
       ) : pathname === ROUTES.systemHealth ? (
         <HealthPage />
+      ) : pathname === ROUTES.terminals ? (
+        <TerminalListPage />
+      ) : isTerminalDetailPath(pathname) ? (
+        <TerminalDetailPage terminal={findDemoTerminalForPath(pathname)} />
       ) : (
         <section className="surface p-8">
           <FileQuestion className="mb-5 text-muted-foreground" aria-hidden="true" />

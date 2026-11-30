@@ -6,31 +6,34 @@ function normalizePathname(path: string): string {
   return path.endsWith('/') ? path.slice(0, -1) : path
 }
 
+function readLocation({ pathname, search }: Pick<Location, 'pathname' | 'search'>) {
+  return { pathname: normalizePathname(pathname), search }
+}
+
 export function RouterProvider({ children }: { children: ReactNode }) {
-  const [pathname, setPathname] = useState(() => normalizePathname(window.location.pathname))
+  const [location, setLocation] = useState(() => readLocation(window.location))
 
   useEffect(() => {
     const handlePopState = () => {
-      setPathname(normalizePathname(window.location.pathname))
+      setLocation(readLocation(window.location))
     }
     window.addEventListener('popstate', handlePopState)
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
   const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
-    const target = normalizePathname(to)
-    if (normalizePathname(window.location.pathname) !== target) {
-      if (options?.replace) {
-        window.history.replaceState(null, '', target)
-      } else {
-        window.history.pushState(null, '', target)
-      }
-      window.scrollTo(0, 0)
-    }
-    setPathname(target)
+    const current = readLocation(window.location)
+    const target = readLocation(new URL(to, window.location.origin))
+    const pathChanged = current.pathname !== target.pathname
+    if (!pathChanged && current.search === target.search) return
+
+    const method = options?.replace ? 'replaceState' : 'pushState'
+    window.history[method](null, '', target.pathname + target.search)
+    if (pathChanged) window.scrollTo(0, 0)
+    setLocation(target)
   }, [])
 
   return (
-    <RouterContext.Provider value={{ pathname, navigate }}>{children}</RouterContext.Provider>
+    <RouterContext.Provider value={{ ...location, navigate }}>{children}</RouterContext.Provider>
   )
 }
