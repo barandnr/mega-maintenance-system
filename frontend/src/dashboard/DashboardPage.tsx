@@ -211,7 +211,7 @@ export function DashboardPage() {
                 <div className="min-w-0">
                   <p className="text-[14px] font-semibold text-heading group-hover:underline">{terminal.name}</p>
                   <p className="mt-1 text-[12px] text-muted-foreground">
-                    {terminal.region} · {terminal.islandCount} dolum adası · {terminal.assetCount}{' '}
+                    {terminal.region} · {terminal.islands.length} dolum adası · {terminal.assetCount}{' '}
                     ekipman
                   </p>
                 </div>

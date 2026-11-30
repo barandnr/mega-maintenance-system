@@ -11,8 +11,16 @@ import {
 } from '@/components/ui/sheet'
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
-import { getRouteTitle, isTerminalDetailPath, ROUTES } from '@/router/routes'
-import { terminalListHref } from '@/terminals/terminal-filters'
+import {
+  fillingIslandListPath,
+  getRouteTitle,
+  isTerminalSubpath,
+  resolveTerminalSubroute,
+  ROUTES,
+  terminalDetailPath,
+  type AppRouteHref,
+} from '@/router/routes'
+import { readTerminalFilters, terminalListHref, terminalPathWithFilters } from '@/terminals/terminal-filters'
 import { ThemeToggle } from '@/theme/ThemeToggle'
 import { Navigation } from './Navigation'
 import { Brand } from './Brand'
@@ -38,10 +46,50 @@ function MobileNavigation() {
   )
 }
 
-export function AppLayout({ children }: { children: ReactNode }) {
+function WorkspaceBreadcrumbs() {
   const { pathname, search } = useRouter()
+  const ancestors: { label: string; href: AppRouteHref }[] = []
+
+  if (isTerminalSubpath(pathname)) {
+    ancestors.push({ label: 'Terminaller', href: terminalListHref(search) })
+    const route = resolveTerminalSubroute(pathname)
+    if (route.kind !== 'terminal') {
+      const filters = readTerminalFilters(search)
+      const { id, name } = route.terminal
+      ancestors.push({ label: name, href: terminalPathWithFilters(terminalDetailPath(id), filters) })
+      if (route.kind === 'island') {
+        ancestors.push({
+          label: 'Dolum Adaları',
+          href: terminalPathWithFilters(fillingIslandListPath(id), filters),
+        })
+      }
+    }
+  }
+
+  return (
+    <nav aria-label="Konum yolu" className="hidden min-w-0 text-[13px] lg:block">
+      <ol className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <li className="text-muted-foreground">Çalışma Alanı</li>
+        {ancestors.map(({ label, href }) => (
+          <li key={href} className="flex min-w-0 max-w-full items-center gap-3">
+            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <RouteLink href={href} className="truncate font-semibold text-secondary-text underline underline-offset-2">
+              {label}
+            </RouteLink>
+          </li>
+        ))}
+        <li className="flex min-w-0 max-w-full items-center gap-3">
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span aria-current="page" className="truncate font-bold text-heading">{getRouteTitle(pathname)}</span>
+        </li>
+      </ol>
+    </nav>
+  )
+}
+
+export function AppLayout({ children }: { children: ReactNode }) {
+  const { pathname } = useRouter()
   const { session } = useDemoAuth()
-  const pageTitle = getRouteTitle(pathname)
 
   return (
     <div className="min-h-dvh">
@@ -65,23 +113,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="lg:hidden">
               <Brand compact href={ROUTES.dashboard} />
             </div>
-            <nav aria-label="Konum yolu" className="hidden min-w-0 text-[13px] lg:block">
-              <ol className="flex items-center gap-3">
-                <li className="shrink-0 text-muted-foreground">Çalışma Alanı</li>
-                {isTerminalDetailPath(pathname) && (
-                  <li className="flex shrink-0 items-center gap-3">
-                    <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                    <RouteLink href={terminalListHref(search)} className="font-semibold text-secondary-text underline underline-offset-2">
-                      Terminaller
-                    </RouteLink>
-                  </li>
-                )}
-                <li className="flex min-w-0 items-center gap-3">
-                  <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span aria-current="page" className="truncate font-bold text-heading">{pageTitle}</span>
-                </li>
-              </ol>
-            </nav>
+            <WorkspaceBreadcrumbs />
           </div>
           <div className="flex min-w-0 items-center gap-3">
             {session ? (

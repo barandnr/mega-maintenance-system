@@ -28,7 +28,7 @@ export const DEMO_KPIS: readonly DemoKpiItem[] = [
   {
     id: 'islands',
     label: 'Dolum Adaları',
-    value: String(DEMO_TERMINALS.reduce((total, terminal) => total + terminal.islandCount, 0)),
+    value: String(DEMO_TERMINALS.reduce((total, terminal) => total + terminal.islands.length, 0)),
     note: 'Sentetik dolum adası sayısı',
   },
   {

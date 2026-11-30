@@ -11,12 +11,15 @@ import { RouteLink } from '@/router/RouteLink'
 import { RouterProvider } from '@/router/RouterProvider'
 import { useRouter } from '@/router/router-context'
 import {
-  findDemoTerminalForPath,
   getRouteTitle,
-  isTerminalDetailPath,
+  isTerminalSubpath,
+  resolveTerminalSubroute,
   ROUTES,
   type AppRoutePath,
+  type TerminalSubpath,
 } from '@/router/routes'
+import { FillingIslandDetailPage } from '@/terminals/FillingIslandDetailPage'
+import { FillingIslandListPage } from '@/terminals/FillingIslandListPage'
 import { TerminalDetailPage } from '@/terminals/TerminalDetailPage'
 import { TerminalListPage } from '@/terminals/TerminalListPage'
 
@@ -28,7 +31,7 @@ function AppRoutes() {
     pathname === ROUTES.dashboard ||
     pathname === ROUTES.systemHealth ||
     pathname === ROUTES.terminals ||
-    isTerminalDetailPath(pathname)
+    isTerminalSubpath(pathname)
   let redirect: AppRoutePath | null = null
   if (!session && requiresDemoSession) {
     redirect = ROUTES.login
@@ -45,7 +48,7 @@ function AppRoutes() {
       previousPath.current = null
       return
     }
-    document.title = `${getRouteTitle(pathname)} | MEGA Maintenance System`
+    document.title = `${getRouteTitle(pathname, { includeTerminal: true })} | MEGA Maintenance System`
     if (previousPath.current === pathname) return
 
     previousPath.current = pathname
@@ -66,9 +69,7 @@ function WorkspacePage({ pathname, signedIn }: Readonly<{ pathname: string; sign
   if (pathname === ROUTES.dashboard) return <DashboardPage />
   if (pathname === ROUTES.systemHealth) return <HealthPage />
   if (pathname === ROUTES.terminals) return <TerminalListPage />
-  if (isTerminalDetailPath(pathname)) {
-    return <TerminalDetailPage terminal={findDemoTerminalForPath(pathname)} />
-  }
+  if (isTerminalSubpath(pathname)) return <TerminalSubpage pathname={pathname} />
 
   return (
     <section className="surface p-8">
@@ -85,6 +86,18 @@ function WorkspacePage({ pathname, signedIn }: Readonly<{ pathname: string; sign
       </Button>
     </section>
   )
+}
+
+function TerminalSubpage({ pathname }: Readonly<{ pathname: TerminalSubpath }>) {
+  const route = resolveTerminalSubroute(pathname)
+  switch (route.kind) {
+    case 'terminal':
+      return <TerminalDetailPage terminal={route.terminal} />
+    case 'islands':
+      return <FillingIslandListPage terminal={route.terminal} />
+    case 'island':
+      return <FillingIslandDetailPage terminal={route.terminal} island={route.island} />
+  }
 }
 
 export function App() {

@@ -118,7 +118,7 @@ export function TerminalListPage() {
                   <TerminalStatusBadge status={terminal.status} />
                   <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t pt-3 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1.5">
-                      <Layers size={14} aria-hidden="true" /> {terminal.islandCount} dolum adası
+                      <Layers size={14} aria-hidden="true" /> {terminal.islands.length} dolum adası
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <HardDrive size={14} aria-hidden="true" /> {terminal.assetCount} ekipman
