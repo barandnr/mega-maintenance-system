@@ -25,7 +25,8 @@ internal sealed class RecordAuditTestStore(InstallationTestStore installations) 
     internal Guid PositionId { get; private set; }
     internal Guid InstallationId { get; private set; }
 
-    internal static async Task<RecordAuditTestStore> CreateAsync(string validatedConnection, bool migrate = true, bool identityFirst = false)
+    internal static async Task<RecordAuditTestStore> CreateAsync(string validatedConnection, bool migrate = true,
+        bool identityFirst = false, bool seedRecords = true)
     {
         if (identityFirst)
         {
@@ -37,20 +38,27 @@ internal sealed class RecordAuditTestStore(InstallationTestStore installations) 
             await using var identityFirstScope = provider.CreateAsyncScope();
             await identityFirstScope.ServiceProvider.GetRequiredService<IdentityStorageContext>().Database.MigrateAsync();
         }
-        var store = new RecordAuditTestStore(await InstallationTestStore.CreateAsync(validatedConnection, isolated: !identityFirst));
-        store.PositionId = await store.Installations.Positions.InsertAsync();
-        store.InstallationId = await store.Installations.InstallAsync(position: store.PositionId);
+        var store = new RecordAuditTestStore(await InstallationTestStore.CreateAsync(validatedConnection, isolated: !identityFirst,
+            seedAsset: seedRecords));
+        if (seedRecords)
+        {
+            store.PositionId = await store.Installations.Positions.InsertAsync();
+            store.InstallationId = await store.Installations.InstallAsync(position: store.PositionId);
+        }
         await using var scope = store.Factory.Services.CreateAsyncScope();
         var identity = scope.ServiceProvider.GetRequiredService<IdentityStorageContext>();
         if (!identityFirst) await identity.Database.MigrateAsync();
         await HistoryTestEnvironment.GrantApiIdentityAsync(store.ConnectionString);
         var maintenance = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
-        maintenance.Organizations.Add(Organization.Create(store.OrganizationId, "Synthetic legacy organization", TimeProvider.System));
-        await maintenance.SaveChangesAsync();
-        var user = await SessionTestAccounts.CreateAsync(store.Factory.Services);
-        store.Session = (await scope.ServiceProvider.GetRequiredService<IAuthenticationSessions>()
-            .LoginAsync(user.UserName, SessionTestAccounts.Password))!;
-        Assert.NotNull(store.Session);
+        if (seedRecords)
+        {
+            maintenance.Organizations.Add(Organization.Create(store.OrganizationId, "Synthetic legacy organization", TimeProvider.System));
+            await maintenance.SaveChangesAsync();
+            var user = await SessionTestAccounts.CreateAsync(store.Factory.Services);
+            store.Session = (await scope.ServiceProvider.GetRequiredService<IAuthenticationSessions>()
+                .LoginAsync(user.UserName, SessionTestAccounts.Password))!;
+            Assert.NotNull(store.Session);
+        }
         if (migrate)
         {
             await maintenance.GetService<IMigrator>().MigrateAsync(MembershipMigration);

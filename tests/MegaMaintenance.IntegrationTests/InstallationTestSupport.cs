@@ -20,7 +20,7 @@ internal sealed class InstallationTestStore(PositionTestStore positions) : IAsyn
     internal Guid OtherLocationId { get; } = Guid.NewGuid();
     internal Guid AssetId { get; } = Guid.NewGuid();
 
-    internal static async Task<InstallationTestStore> CreateAsync(string connection, bool isolated = false)
+    internal static async Task<InstallationTestStore> CreateAsync(string connection, bool isolated = false, bool seedAsset = true)
     {
         var store = new InstallationTestStore(await PositionTestStore.CreateAsync(connection, isolated));
         await using var db = await store.OpenAsync();
@@ -33,8 +33,11 @@ internal sealed class InstallationTestStore(PositionTestStore positions) : IAsyn
                 """);
             await transaction.CommitAsync();
         }
-        await using var asset = AssetTestStore.InsertCommand(db, store.AssetId);
-        await asset.ExecuteNonQueryAsync();
+        if (seedAsset)
+        {
+            await using var asset = AssetTestStore.InsertCommand(db, store.AssetId);
+            await asset.ExecuteNonQueryAsync();
+        }
         return store;
     }
 
