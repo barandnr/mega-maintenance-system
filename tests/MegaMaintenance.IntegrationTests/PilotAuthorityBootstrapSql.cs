@@ -9,18 +9,22 @@ namespace MegaMaintenance.IntegrationTests;
 // This installer receives a database created by this fixture. Application configuration never calls it.
 internal sealed class PilotAuthorityBootstrapSql : IAsyncDisposable
 {
+    private const string WriteGuardDefinitionSql = "SELECT pg_get_functiondef('maintenance.authority_write_guard()'::regprocedure)";
+
     private readonly AuthorityTestStore store;
     private readonly string databaseName;
     private readonly string clusterId;
+    private readonly string serverEndpoint;
     private readonly HashSet<string> existingDatabases;
     private readonly string executor = "mega_step5a_" + Guid.NewGuid().ToString("N");
     private readonly string password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
 
-    private PilotAuthorityBootstrapSql(AuthorityTestStore store, string clusterId, HashSet<string> existingDatabases,
+    private PilotAuthorityBootstrapSql(AuthorityTestStore store, string clusterId, string serverEndpoint, HashSet<string> existingDatabases,
         SessionUser pilotOperator, SessionUser target)
     {
         this.store = store;
         this.clusterId = clusterId;
+        this.serverEndpoint = serverEndpoint;
         this.existingDatabases = existingDatabases;
         databaseName = new NpgsqlConnectionStringBuilder(store.ConnectionString).Database!;
         Operator = pilotOperator;
@@ -51,6 +55,8 @@ internal sealed class PilotAuthorityBootstrapSql : IAsyncDisposable
         await using var cluster = new NpgsqlConnection(HistoryTestEnvironment.AdminConnectionString);
         await cluster.OpenAsync();
         var clusterId = (string)(await ScalarAsync(cluster, "SELECT system_identifier::text FROM pg_control_system()"))!;
+        var serverEndpoint = Assert.IsType<string>(await ScalarAsync(cluster,
+            "SELECT host(inet_server_addr()) || '/' || inet_server_port()"));
         var existing = new HashSet<string>((string[])(await ScalarAsync(cluster, "SELECT array_agg(datname::text) FROM pg_database"))!,
             StringComparer.Ordinal);
         var store = await AuthorityTestStore.CreateAsync(validatedConnection, identityFirst: true, seedRecords: false);
@@ -59,7 +65,7 @@ internal sealed class PilotAuthorityBootstrapSql : IAsyncDisposable
             var factory = store.Records.Factory;
             var pilotOperator = await SessionTestAccounts.CreateAsync(factory.Services, kind: AccountKind.MegaPersonnel);
             var target = await SessionTestAccounts.CreateAsync(factory.Services, kind: AccountKind.MegaPersonnel);
-            var pilot = new PilotAuthorityBootstrapSql(store, clusterId, existing, pilotOperator, target);
+            var pilot = new PilotAuthorityBootstrapSql(store, clusterId, serverEndpoint, existing, pilotOperator, target);
             await using var installer = await store.OpenAdminAsync();
             await pilot.InstallAsync(installer, validity ?? TimeSpan.FromMinutes(10));
             return pilot;
@@ -90,19 +96,19 @@ internal sealed class PilotAuthorityBootstrapSql : IAsyncDisposable
             || !string.Equals(clusterId, await ScalarAsync(connection, "SELECT system_identifier::text FROM pg_control_system()") as string,
                 StringComparison.Ordinal))
             throw new InvalidOperationException("The pilot requires its freshly allocated test database.");
+        // The client connects through loopback. A published container port can use a different server-side interface.
         if (!Equals(true, await ScalarAsync(connection, """
             SELECT NOT pg_is_in_recovery()
                 AND session_user='mega_history_test_admin'
-                AND inet_server_addr() IN ('127.0.0.1'::inet,'::1'::inet)
+                AND (host(inet_server_addr()) || '/' || inet_server_port())=$1
                 AND to_regprocedure('maintenance.authority_write_guard()') IS NOT NULL
                 AND to_regprocedure('maintenance.authority_require_complete()') IS NOT NULL
                 AND to_regnamespace('step5a_pilot') IS NULL
-            """)))
+            """, null, serverEndpoint)))
             throw new InvalidOperationException("The fresh test database has an unexpected C1-A installation.");
 
         await using var transaction = await connection.BeginTransactionAsync();
-        var guard = (string)(await ScalarAsync(connection,
-            "SELECT pg_get_functiondef('maintenance.authority_write_guard()'::regprocedure)", transaction))!;
+        var guard = (string)(await ScalarAsync(connection, WriteGuardDefinitionSql, transaction))!;
         var liveness = (string)(await ScalarAsync(connection,
             "SELECT pg_get_functiondef('maintenance.authority_permission_live(uuid)'::regprocedure)", transaction))!;
         await ExecuteAsync(connection, ApprovalSql, transaction);
@@ -141,7 +147,7 @@ internal sealed class PilotAuthorityBootstrapSql : IAsyncDisposable
         return definition[..match.Index] + replacement + definition[(match.Index + match.Length)..];
     }
 
-    internal async Task AssertWrongTargetRejectedAsync(string originalConnection)
+    internal async Task AssertInvalidInstallationsRejectedAsync(string originalConnection)
     {
         var wrongSource = new NpgsqlConnectionStringBuilder(originalConnection) { Database = databaseName };
         Assert.Throws<InvalidOperationException>(() => ValidateSource(wrongSource.ConnectionString));
@@ -154,6 +160,13 @@ internal sealed class PilotAuthorityBootstrapSql : IAsyncDisposable
         await wrong.OpenAsync();
         await Assert.ThrowsAsync<InvalidOperationException>(() => InstallAsync(wrong, TimeSpan.FromMinutes(10)));
         Assert.Equal(true, await ScalarAsync(wrong, "SELECT to_regnamespace('step5a_pilot') IS NULL"));
+
+        await using var installed = await store.OpenAdminAsync();
+        var duplicate = await Assert.ThrowsAsync<InvalidOperationException>(() => InstallAsync(installed, TimeSpan.FromMinutes(10)));
+        Assert.Equal("The fresh test database has an unexpected C1-A installation.", duplicate.Message);
+
+        var updatedGuard = Assert.IsType<string>(await ScalarAsync(installed, WriteGuardDefinitionSql));
+        Assert.Throws<InvalidOperationException>(() => ReplaceOnce(updatedGuard, TerminalAnchor, TerminalRoot));
     }
 
     internal async Task AssertDirectAccessDeniedAsync()

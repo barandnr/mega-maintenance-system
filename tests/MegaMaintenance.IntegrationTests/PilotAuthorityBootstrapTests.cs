@@ -151,7 +151,7 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
     public async Task UnrelatedDatabaseRejectsInstallationAndProductionHostHasNoPilotSurface()
     {
         await using var pilot = await PilotAuthorityBootstrapSql.CreateAsync(database);
-        await pilot.AssertWrongTargetRejectedAsync(database.ConnectionString);
+        await pilot.AssertInvalidInstallationsRejectedAsync(database.ConnectionString);
         var configuration = DataProtectionTests.CreateKeyConfiguration("valid");
         configuration["Authorization:Enabled"] = "true";
         configuration["Authorization:AllowSyntheticPermissions"] = "true";
