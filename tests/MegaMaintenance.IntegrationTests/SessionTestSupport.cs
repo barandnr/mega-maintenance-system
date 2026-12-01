@@ -38,11 +38,12 @@ internal sealed class AuthApiFactory(string connectionString, TimeProvider? time
 internal static class SessionTestAccounts
 {
     internal const string Password = "Synthetic-session-only!49x";
-    internal static async Task<SessionUser> CreateAsync(IServiceProvider services, bool active = true, bool mfa = false)
+    internal static async Task<SessionUser> CreateAsync(IServiceProvider services, bool active = true, bool mfa = false,
+        AccountKind kind = AccountKind.Customer)
     {
         await using var scope = services.CreateAsyncScope();
         var account = (await scope.ServiceProvider.GetRequiredService<IAccountStorage>().CreateAsync(
-            "synthetic-a2-" + Guid.NewGuid().ToString("N"), Password, AccountKind.Customer)).Account!;
+            "synthetic-a2-" + Guid.NewGuid().ToString("N"), Password, kind)).Account!;
         var context = scope.ServiceProvider.GetRequiredService<IdentityStorageContext>();
         // Synthetic fixture setup only; the application exposes no activation or MFA management use case.
         await context.Database.ExecuteSqlInterpolatedAsync(
