@@ -48,6 +48,8 @@ internal sealed class PilotAuthorityBootstrapSql : IAsyncDisposable
     internal Guid TerminalGrantId { get; } = Guid.NewGuid();
     internal Guid PermissionId { get; } = Guid.NewGuid();
 
+    internal Task<NpgsqlConnection> OpenAdminAsync() => store.OpenAdminAsync();
+
     internal static async Task<PilotAuthorityBootstrapSql> CreateAsync(IdentityDatabaseFixture fixture, TimeSpan? validity = null)
     {
         var validatedConnection = fixture.ConnectionString;

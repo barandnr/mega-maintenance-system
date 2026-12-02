@@ -180,11 +180,11 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
             type => type.Name.Contains("PilotAuthorityBootstrap", StringComparison.Ordinal));
     }
 
-    private static Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program> CreateHost(PilotAuthorityBootstrapSql pilot) =>
+    internal static Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program> CreateHost(PilotAuthorityBootstrapSql pilot) =>
         new AuthApiFactory(pilot.ConnectionString, environment: "Development").WithWebHostBuilder(builder =>
             builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new PilotEndpoints(pilot.ExecutorConnection))));
 
-    private static Uri Start(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program> factory)
+    internal static Uri Start(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program> factory)
     {
         factory.UseKestrel(options => options.Listen(IPAddress.Loopback, 0, listen => listen.UseHttps()));
         factory.StartServer();
@@ -194,7 +194,7 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
         return new Uri(address);
     }
 
-    private static HttpClient Browser(Uri address, CookieContainer? cookies = null) =>
+    internal static HttpClient Browser(Uri address, CookieContainer? cookies = null) =>
         new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = cookies ?? new CookieContainer() }) { BaseAddress = address };
 
     private static async Task<string> TokenAsync(HttpClient browser)
@@ -205,7 +205,7 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
         return body.RootElement.GetProperty("requestToken").GetString()!;
     }
 
-    private static async Task LoginAsync(HttpClient browser, SessionUser user)
+    internal static async Task LoginAsync(HttpClient browser, SessionUser user)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
         {
@@ -215,6 +215,13 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
         using var response = await browser.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
+
+    internal static async Task GrantAsync(HttpClient browser, PilotAuthorityBootstrapSql pilot) =>
+        await PostAsync(browser, GrantRoute, await TokenAsync(browser),
+            new(pilot.Target.Id, pilot.TerminalId, pilot.LocationId, CreateOperation), HttpStatusCode.NoContent);
+
+    internal static async Task RevokeAsync(HttpClient browser) =>
+        await PostAsync(browser, RevokeRoute, await TokenAsync(browser), null, HttpStatusCode.NoContent);
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient browser, string path, string? token, GrantRequest? grant)
     {
