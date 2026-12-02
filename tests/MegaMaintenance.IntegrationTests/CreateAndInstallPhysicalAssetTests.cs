@@ -21,7 +21,12 @@ public sealed class CreateAndInstallPhysicalAssetTests(IdentityDatabaseFixture d
     {
         await using var pilot = await CreateAndInstallPhysicalAssetTestSupport.CreateAsync(database);
         var result = await pilot.RegisterAsync(pilot.TerminalId, pilot.LocationId);
+        await AssertCommittedEquipmentAsync(pilot, result);
+    }
 
+    internal static async Task AssertCommittedEquipmentAsync(CreateAndInstallPhysicalAssetTestSupport pilot,
+        EquipmentRegistration result, string locationName = "Synthetic initial location")
+    {
         await using var observer = pilot.CreateContext();
         var asset = Assert.Single(await observer.PhysicalAssets.AsNoTracking().ToArrayAsync());
         var installation = Assert.Single(await observer.AssetInstallations.AsNoTracking().ToArrayAsync());
@@ -44,7 +49,7 @@ public sealed class CreateAndInstallPhysicalAssetTests(IdentityDatabaseFixture d
             .Where(row => row.TerminalId == installation.TerminalId && row.LocationId == installation.LocationId
                 && row.TreeVersion <= installation.OpenedTreeVersion)
             .OrderByDescending(row => row.TreeVersion).FirstAsync();
-        Assert.Equal("Synthetic initial location", revision.DisplayName);
+        Assert.Equal(locationName, revision.DisplayName);
         Assert.True(await observer.LocationChangeSets.AnyAsync(row =>
             row.TerminalId == installation.TerminalId && row.TreeVersion == installation.OpenedTreeVersion));
 
@@ -177,7 +182,7 @@ public sealed class CreateAndInstallPhysicalAssetTests(IdentityDatabaseFixture d
         await AssertNoEquipmentAsync(pilot);
     }
 
-    private static async Task AssertNoEquipmentAsync(CreateAndInstallPhysicalAssetTestSupport pilot)
+    internal static async Task AssertNoEquipmentAsync(CreateAndInstallPhysicalAssetTestSupport pilot)
     {
         // Pooling is disabled, and the attempted writer transaction has already been disposed.
         await using var observer = pilot.CreateContext();
