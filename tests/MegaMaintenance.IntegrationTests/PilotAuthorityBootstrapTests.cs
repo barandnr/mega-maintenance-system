@@ -223,6 +223,9 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
     internal static async Task RevokeAsync(HttpClient browser) =>
         await PostAsync(browser, RevokeRoute, await TokenAsync(browser), null, HttpStatusCode.NoContent);
 
+    internal static Task<int> RevokeGrantInTransactionAsync(MaintenanceContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync("SELECT step5a_pilot.revoke_grant()", cancellationToken);
+
     private static async Task<HttpResponseMessage> SendAsync(HttpClient browser, string path, string? token, GrantRequest? grant)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path);
@@ -277,7 +280,7 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
                 await new RecordAuditTransaction(db, actor).ExecuteAsync(async cancellation =>
                 {
                     if (grant is null)
-                        await db.Database.ExecuteSqlRawAsync("SELECT step5a_pilot.revoke_grant()", cancellation);
+                        await RevokeGrantInTransactionAsync(db, cancellation);
                     else
                         await db.Database.ExecuteSqlInterpolatedAsync(
                             $"SELECT step5a_pilot.grant_create({grant.Target},{grant.Terminal},{grant.Location},{grant.Operation})",

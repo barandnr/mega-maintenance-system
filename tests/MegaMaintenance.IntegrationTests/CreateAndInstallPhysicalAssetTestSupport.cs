@@ -32,18 +32,23 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
     internal Guid OtherTerminalId => pilot.OtherTerminalId;
     internal Guid OtherLocationId => pilot.OtherLocationId;
     internal string ConnectionString => pilot.ConnectionString;
+    internal string ExecutorConnection => pilot.ExecutorConnection;
+    internal Guid TerminalGrantId => pilot.TerminalGrantId;
+    internal Guid PermissionId => pilot.PermissionId;
+    internal RecordActorSession OperatorActor { get; } = operatorActor;
     internal RecordActorSession TargetActor { get; } = targetActor;
 
     internal static async Task<CreateAndInstallPhysicalAssetTestSupport> CreateAsync(IdentityDatabaseFixture database,
-        bool issueGrant = true, TimeSpan? validity = null)
+        bool issueGrant = true, TimeSpan? validity = null, PilotSetupFault? setupFault = null)
     {
         var pilot = await PilotAuthorityBootstrapSql.CreateAsync(database, validity);
-        var probe = new ActorProbe();
-        var host = PilotAuthorityBootstrapTests.CreateHost(pilot).WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(probe)));
+        WebApplicationFactory<global::Program>? host = null;
         HttpClient? pilotOperator = null;
         try
         {
+            var probe = new ActorProbe();
+            host = PilotAuthorityBootstrapTests.CreateHost(pilot).WithWebHostBuilder(builder =>
+                builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(probe)));
             var address = PilotAuthorityBootstrapTests.Start(host);
             pilotOperator = PilotAuthorityBootstrapTests.Browser(address);
             using var target = PilotAuthorityBootstrapTests.Browser(address);
@@ -55,16 +60,34 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
             Assert.Equal(pilot.Target.Id, targetActor.AccountId);
             if (issueGrant)
                 await PilotAuthorityBootstrapTests.GrantAsync(pilotOperator, pilot);
-            return new(pilot, host, pilotOperator, operatorActor, targetActor);
+            var ready = new CreateAndInstallPhysicalAssetTestSupport(pilot, host, pilotOperator, operatorActor, targetActor);
+            if (setupFault is not null) await setupFault.BeforeReturn(ready);
+            return ready;
         }
-        catch
+        catch (Exception failure)
         {
             pilotOperator?.Dispose();
-            await host.DisposeAsync();
-            await pilot.DisposeAsync();
+            ValueTask ShutdownHost() => host?.DisposeAsync() ?? ValueTask.CompletedTask;
+            await CleanupFailedSetupAsync(failure,
+                setupFault is null ? ShutdownHost : () => setupFault.ShutdownHost(ShutdownHost), pilot.DisposeAsync);
             throw;
         }
     }
+
+    private static async Task CleanupFailedSetupAsync(Exception failure, Func<ValueTask> shutdownHost, Func<ValueTask> disposeFixture)
+    {
+        var failures = new List<Exception> { failure };
+        try { await shutdownHost(); }
+        catch (Exception shutdownFailure) { failures.Add(shutdownFailure); }
+        try { await disposeFixture(); }
+        catch (Exception disposalFailure) { failures.Add(disposalFailure); }
+        if (failures.Count > 1)
+            throw new AggregateException("Pilot setup and cleanup failed.", failures);
+    }
+
+    internal Task<NpgsqlConnection> OpenObserverAsync() => pilot.OpenAdminAsync();
+
+    internal Task IssueGrantAsync() => PilotAuthorityBootstrapTests.GrantAsync(pilotOperator, pilot);
 
     internal Task RevokeGrantAsync() => PilotAuthorityBootstrapTests.RevokeAsync(pilotOperator);
 
@@ -76,7 +99,7 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
     {
         await using var db = CreateContext();
         var location = Location.Create(Guid.NewGuid(), TerminalId, null, "Synthetic unauthorized location", TimeProvider.System);
-        await new RecordAuditTransaction(db, new CapturedActor(operatorActor)).ExecuteAsync(_ =>
+        await new RecordAuditTransaction(db, new CapturedActor(OperatorActor)).ExecuteAsync(_ =>
         {
             db.Locations.Add(location);
             return Task.CompletedTask;
@@ -97,10 +120,11 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
             """);
     }
 
-    internal async Task<EquipmentRegistration> RegisterAsync(Guid terminalId, Guid locationId, bool staleOpeningTree = false)
+    internal async Task<EquipmentRegistration> RegisterAsync(Guid terminalId, Guid locationId, bool staleOpeningTree = false,
+        RegistrationRaceHooks? race = null, CancellationToken cancellationToken = default)
     {
         // The fixture owns the fresh database. Its migration login stays in the test runner, outside the API host.
-        await using var db = CreateContext();
+        await using var db = CreateContext(race?.ApplicationName, race?.IncludeErrorDetail == true, race?.CommandTimeout);
         EquipmentRegistration? result = null;
         await new RecordAuditTransaction(db, new CapturedActor(TargetActor)).ExecuteAsync(async ct =>
         {
@@ -117,6 +141,8 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
             // Send the opening command on the same lease after the asset INSERT becomes visible to PostgreSQL.
             var connection = (NpgsqlConnection)db.Database.GetDbConnection();
             var transaction = (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction();
+            if (race?.Pause is { } beforeInstallation)
+                await beforeInstallation(RegistrationPhase.BeforeInstallation, connection, ct);
             await using var open = new NpgsqlCommand("""
                 SELECT "Id" FROM maintenance.asset_installation_open($1,$2,$3,p_expected_tree => $4)
                 """, connection, transaction);
@@ -130,9 +156,11 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
                 """SELECT (maintenance.record_audit_assert_actor())."CorrelationId" AS "Value" """).SingleAsync(ct);
             var xid = await db.Database.SqlQueryRaw<string>(
                 """SELECT pg_current_xact_id()::text AS "Value" """).SingleAsync(ct);
+            if (race?.Pause is { } beforeFinalCheck)
+                await beforeFinalCheck(RegistrationPhase.BeforeFinalCheck, connection, ct);
             await RequireAuthorizationAsync(db, target, terminalId, ct);
             result = new(asset.Id, installationId, correlation, ulong.Parse(xid, CultureInfo.InvariantCulture));
-        });
+        }, cancellationToken: cancellationToken);
         return Assert.IsType<EquipmentRegistration>(result);
     }
 
@@ -216,9 +244,13 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
         return new(new(request, resolution, [path]), observedAt);
     }
 
-    internal MaintenanceContext CreateContext() =>
-        new(new DbContextOptionsBuilder<MaintenanceContext>().UseNpgsql(
-            new NpgsqlConnectionStringBuilder(pilot.ConnectionString) { Pooling = false }.ConnectionString).Options);
+    internal MaintenanceContext CreateContext(string? applicationName = null, bool includeErrorDetail = false, int? commandTimeout = null)
+    {
+        var connection = new NpgsqlConnectionStringBuilder(pilot.ConnectionString) { Pooling = false, ApplicationName = applicationName };
+        if (includeErrorDetail) connection.IncludeErrorDetail = true;
+        if (commandTimeout.HasValue) connection.CommandTimeout = commandTimeout.Value;
+        return new(new DbContextOptionsBuilder<MaintenanceContext>().UseNpgsql(connection.ConnectionString).Options);
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -290,6 +322,9 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
             throw new InvalidOperationException("Pilot equipment registration requires typed authorization.");
     }
 }
+
+internal sealed record PilotSetupFault(Func<CreateAndInstallPhysicalAssetTestSupport, Task> BeforeReturn,
+    Func<Func<ValueTask>, ValueTask> ShutdownHost);
 
 internal sealed record EquipmentRegistration(Guid AssetId, Guid InstallationId, Guid CorrelationId, ulong TransactionId);
 
