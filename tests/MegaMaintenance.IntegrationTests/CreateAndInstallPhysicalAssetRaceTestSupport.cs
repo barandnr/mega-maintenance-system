@@ -130,7 +130,7 @@ internal static class CreateAndInstallPhysicalAssetRaceTestSupport
 
     internal sealed record RaceTransaction(int Pid, ulong Xid);
 
-    internal sealed class RaceGate : IDisposable
+    internal sealed class RaceGate(TimeSpan? holdTimeout = null) : IDisposable
     {
         private readonly TaskCompletionSource<RaceTransaction> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -141,7 +141,7 @@ internal static class CreateAndInstallPhysicalAssetRaceTestSupport
         {
             var xid = await ReadAsync<string>(connection, "SELECT pg_current_xact_id()::text", ct);
             Assert.True(reached.TrySetResult(new(connection.ProcessID, ulong.Parse(xid, CultureInfo.InvariantCulture))));
-            await resume.Task.WaitAsync(TimeSpan.FromSeconds(20), ct);
+            await resume.Task.WaitAsync(holdTimeout ?? TimeSpan.FromSeconds(20), ct);
         }
 
         internal void Release() => resume.TrySetResult();

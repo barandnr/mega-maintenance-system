@@ -180,9 +180,10 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
             type => type.Name.Contains("PilotAuthorityBootstrap", StringComparison.Ordinal));
     }
 
-    internal static Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program> CreateHost(PilotAuthorityBootstrapSql pilot) =>
+    internal static Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program> CreateHost(PilotAuthorityBootstrapSql pilot,
+        PilotRevocationHooks? revocation = null) =>
         new AuthApiFactory(pilot.ConnectionString, environment: "Development").WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new PilotEndpoints(pilot.ExecutorConnection))));
+            builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new PilotEndpoints(pilot.ExecutorConnection, revocation))));
 
     internal static Uri Start(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<global::Program> factory)
     {
@@ -197,11 +198,11 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
     internal static HttpClient Browser(Uri address, CookieContainer? cookies = null) =>
         new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = cookies ?? new CookieContainer() }) { BaseAddress = address };
 
-    private static async Task<string> TokenAsync(HttpClient browser)
+    internal static async Task<string> TokenAsync(HttpClient browser, CancellationToken ct = default)
     {
-        using var response = await browser.GetAsync("/api/auth/antiforgery");
+        using var response = await browser.GetAsync("/api/auth/antiforgery", ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
         return body.RootElement.GetProperty("requestToken").GetString()!;
     }
 
@@ -220,29 +221,31 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
         await PostAsync(browser, GrantRoute, await TokenAsync(browser),
             new(pilot.Target.Id, pilot.TerminalId, pilot.LocationId, CreateOperation), HttpStatusCode.NoContent);
 
-    internal static async Task RevokeAsync(HttpClient browser) =>
-        await PostAsync(browser, RevokeRoute, await TokenAsync(browser), null, HttpStatusCode.NoContent);
+    internal static async Task RevokeAsync(HttpClient browser, CancellationToken ct = default) =>
+        await PostAsync(browser, RevokeRoute, await TokenAsync(browser, ct), null, HttpStatusCode.NoContent, ct);
 
     internal static Task<int> RevokeGrantInTransactionAsync(MaintenanceContext db, CancellationToken cancellationToken) =>
         db.Database.ExecuteSqlRawAsync("SELECT step5a_pilot.revoke_grant()", cancellationToken);
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient browser, string path, string? token, GrantRequest? grant)
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient browser, string path, string? token, GrantRequest? grant,
+        CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path);
         if (token is not null) request.Headers.Add("X-CSRF-TOKEN", token);
         if (grant is not null) request.Content = JsonContent.Create(grant);
-        return await browser.SendAsync(request);
+        return await browser.SendAsync(request, ct);
     }
 
-    private static async Task PostAsync(HttpClient browser, string path, string? token, GrantRequest? grant, HttpStatusCode expected)
+    private static async Task PostAsync(HttpClient browser, string path, string? token, GrantRequest? grant, HttpStatusCode expected,
+        CancellationToken ct = default)
     {
-        using var response = await SendAsync(browser, path, token, grant);
+        using var response = await SendAsync(browser, path, token, grant, ct);
         Assert.Equal(expected, response.StatusCode);
     }
 
     private sealed record GrantRequest(Guid Target, Guid Terminal, Guid Location, string Operation);
 
-    private sealed class PilotEndpoints(string executorConnection) : IStartupFilter
+    private sealed class PilotEndpoints(string executorConnection, PilotRevocationHooks? revocation) : IStartupFilter
     {
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
@@ -273,14 +276,20 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
                 || session.AccountId != trusted.AccountId || session.SessionId != trusted.SessionId)
                 return Results.Unauthorized();
 
-            await using var db = new MaintenanceContext(new DbContextOptionsBuilder<MaintenanceContext>()
-                .UseNpgsql(executorConnection).Options);
+            var hooks = grant is null ? revocation : null;
+            var connection = hooks is null ? executorConnection
+                : new NpgsqlConnectionStringBuilder(executorConnection) { ApplicationName = hooks.ApplicationName }.ConnectionString;
+            await using var db = new MaintenanceContext(new DbContextOptionsBuilder<MaintenanceContext>().UseNpgsql(connection).Options);
             try
             {
                 await new RecordAuditTransaction(db, actor).ExecuteAsync(async cancellation =>
                 {
                     if (grant is null)
+                    {
                         await RevokeGrantInTransactionAsync(db, cancellation);
+                        if (hooks?.Gate is { } gate)
+                            await gate.PauseAsync((NpgsqlConnection)db.Database.GetDbConnection(), cancellation);
+                    }
                     else
                         await db.Database.ExecuteSqlInterpolatedAsync(
                             $"SELECT step5a_pilot.grant_create({grant.Target},{grant.Terminal},{grant.Location},{grant.Operation})",
@@ -299,3 +308,5 @@ public sealed class PilotAuthorityBootstrapTests(IdentityDatabaseFixture databas
         }
     }
 }
+
+internal sealed record PilotRevocationHooks(string ApplicationName, CreateAndInstallPhysicalAssetRaceTestSupport.RaceGate Gate);

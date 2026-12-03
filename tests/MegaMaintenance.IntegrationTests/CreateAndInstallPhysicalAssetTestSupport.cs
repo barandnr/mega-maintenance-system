@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -23,10 +24,13 @@ namespace MegaMaintenance.IntegrationTests;
 
 internal sealed class CreateAndInstallPhysicalAssetTestSupport(
     PilotAuthorityBootstrapSql pilot, WebApplicationFactory<global::Program> host,
-    HttpClient pilotOperator, RecordActorSession operatorActor, RecordActorSession targetActor) : IAsyncDisposable
+    HttpClient pilotOperator, RecordActorSession operatorActor, RecordActorSession targetActor, Uri address,
+    Func<HttpClient, Task<RecordActorSession>> observeActor) : IAsyncDisposable
 {
     internal const string ActorProbeRoute = "/synthetic-step5b/actor";
     internal static readonly OperationKey Operation = new("personnel.asset.create-and-install");
+    internal static readonly EquipmentRegistrationRequest DirectRegistration =
+        new("Synthetic registered equipment", null, null, SerialNumberPresence.Unknown, null);
     internal Guid TerminalId => pilot.TerminalId;
     internal Guid LocationId => pilot.LocationId;
     internal Guid OtherTerminalId => pilot.OtherTerminalId;
@@ -37,9 +41,12 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
     internal Guid PermissionId => pilot.PermissionId;
     internal RecordActorSession OperatorActor { get; } = operatorActor;
     internal RecordActorSession TargetActor { get; } = targetActor;
+    internal Uri Address { get; } = address;
+    internal IServiceProvider Services => host.Services;
 
     internal static async Task<CreateAndInstallPhysicalAssetTestSupport> CreateAsync(IdentityDatabaseFixture database,
-        bool issueGrant = true, TimeSpan? validity = null, PilotSetupFault? setupFault = null)
+        bool issueGrant = true, TimeSpan? validity = null, PilotSetupFault? setupFault = null,
+        IStartupFilter? additionalFilter = null, CookieContainer? targetCookies = null, PilotRevocationHooks? revocation = null)
     {
         var pilot = await PilotAuthorityBootstrapSql.CreateAsync(database, validity);
         WebApplicationFactory<global::Program>? host = null;
@@ -47,11 +54,15 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
         try
         {
             var probe = new ActorProbe();
-            host = PilotAuthorityBootstrapTests.CreateHost(pilot).WithWebHostBuilder(builder =>
-                builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(probe)));
+            host = PilotAuthorityBootstrapTests.CreateHost(pilot, revocation).WithWebHostBuilder(builder =>
+                builder.ConfigureServices(services =>
+                {
+                    services.AddSingleton<IStartupFilter>(probe);
+                    if (additionalFilter is not null) services.AddSingleton(additionalFilter);
+                }));
             var address = PilotAuthorityBootstrapTests.Start(host);
             pilotOperator = PilotAuthorityBootstrapTests.Browser(address);
-            using var target = PilotAuthorityBootstrapTests.Browser(address);
+            using var target = PilotAuthorityBootstrapTests.Browser(address, targetCookies);
             await PilotAuthorityBootstrapTests.LoginAsync(pilotOperator, pilot.Operator);
             await PilotAuthorityBootstrapTests.LoginAsync(target, pilot.Target);
             var operatorActor = await probe.ObserveAsync(pilotOperator);
@@ -60,7 +71,7 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
             Assert.Equal(pilot.Target.Id, targetActor.AccountId);
             if (issueGrant)
                 await PilotAuthorityBootstrapTests.GrantAsync(pilotOperator, pilot);
-            var ready = new CreateAndInstallPhysicalAssetTestSupport(pilot, host, pilotOperator, operatorActor, targetActor);
+            var ready = new CreateAndInstallPhysicalAssetTestSupport(pilot, host, pilotOperator, operatorActor, targetActor, address, probe.ObserveAsync);
             if (setupFault is not null) await setupFault.BeforeReturn(ready);
             return ready;
         }
@@ -89,11 +100,33 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
 
     internal Task IssueGrantAsync() => PilotAuthorityBootstrapTests.GrantAsync(pilotOperator, pilot);
 
-    internal Task RevokeGrantAsync() => PilotAuthorityBootstrapTests.RevokeAsync(pilotOperator);
+    internal Task RevokeGrantAsync(CancellationToken ct = default) => PilotAuthorityBootstrapTests.RevokeAsync(pilotOperator, ct);
 
     internal Task WaitForGrantExpirationAsync() => pilot.WaitForExpirationAsync();
 
     internal Task RevokeTargetSessionAsync() => pilot.RevokeSessionsAsync(pilot.Target);
+
+    internal async Task<RecordActorSession> OpenSecondTargetSessionAsync()
+    {
+        using var browser = PilotAuthorityBootstrapTests.Browser(Address);
+        await PilotAuthorityBootstrapTests.LoginAsync(browser, pilot.Target);
+        return await observeActor(browser);
+    }
+
+    internal async Task<HttpClient> CreateOperatorBrowserAsync()
+    {
+        var browser = PilotAuthorityBootstrapTests.Browser(Address);
+        try
+        {
+            await PilotAuthorityBootstrapTests.LoginAsync(browser, pilot.Operator);
+            return browser;
+        }
+        catch
+        {
+            browser.Dispose();
+            throw;
+        }
+    }
 
     internal async Task<Guid> AddSameTerminalLocationAsync()
     {
@@ -121,20 +154,34 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
     }
 
     internal async Task<EquipmentRegistration> RegisterAsync(Guid terminalId, Guid locationId, bool staleOpeningTree = false,
-        RegistrationRaceHooks? race = null, CancellationToken cancellationToken = default)
+        RegistrationRaceHooks? race = null, CancellationToken cancellationToken = default) =>
+        (await RegisterCoreAsync(new(terminalId, locationId, TargetActor, Operation, DirectRegistration),
+            staleOpeningTree, race, null, cancellationToken)).Registration;
+
+    internal async Task<EquipmentCommitEvidence> RegisterFromHttpsAsync(ScopedEquipmentCommand command, EquipmentHttpsControls controls,
+        CancellationToken cancellationToken) =>
+        Assert.IsType<EquipmentCommitEvidence>((await RegisterCoreAsync(command, controls.StaleOpeningTree,
+            new(EquipmentHttpsControls.WriteApplicationName), controls, cancellationToken)).Evidence);
+
+    private async Task<(EquipmentRegistration Registration, EquipmentCommitEvidence? Evidence)> RegisterCoreAsync(
+        ScopedEquipmentCommand command, bool staleOpeningTree,
+        RegistrationRaceHooks? race, EquipmentHttpsControls? https, CancellationToken cancellationToken)
     {
-        // The fixture owns the fresh database. Its migration login stays in the test runner, outside the API host.
-        await using var db = CreateContext(race?.ApplicationName, race?.IncludeErrorDetail == true, race?.CommandTimeout);
+        // The migration login is confined to this test fixture. The host's normal DI and A2 connections use the runtime login.
+        await using var db = CreateContext(race?.ApplicationName, race?.IncludeErrorDetail == true, race?.CommandTimeout, https?.CommitInterceptor);
+        var actor = new CapturedActor(command.Actor);
         EquipmentRegistration? result = null;
-        await new RecordAuditTransaction(db, new CapturedActor(TargetActor)).ExecuteAsync(async ct =>
+        EquipmentCommitEvidence? evidence = null;
+        await new RecordAuditTransaction(db, actor).ExecuteAsync(async ct =>
         {
-            var target = new AuthorizationTarget.ParentCreate(new ResourceReference.Location(locationId));
-            var authorization = await RequireAuthorizationAsync(db, target, terminalId, ct);
+            var target = new AuthorizationTarget.ParentCreate(new ResourceReference.Location(command.LocationId));
+            var authorization = await RequireAuthorizationAsync(db, target, command, ct);
             var resolved = Assert.IsType<ResourceResolution.Found>(authorization.Evidence.Resolution).Resource;
             var tree = await db.TerminalLocationHistoryHeads.Where(row => row.TerminalId == resolved.TerminalId)
                 .Select(row => row.LastTreeVersion).SingleAsync(ct);
-            var asset = PhysicalAsset.Create(Guid.NewGuid(), "Synthetic registered equipment", null, null,
-                null, SerialNumberPresence.Unknown, authorization);
+            var input = command.Request;
+            var asset = PhysicalAsset.Create(Guid.NewGuid(), input.DisplayName!, input.Manufacturer, input.Model,
+                input.SerialNumber, input.SerialNumberPresence!.Value, authorization);
             db.PhysicalAssets.Add(asset);
             await db.SaveChangesAsync(ct);
 
@@ -148,7 +195,7 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
                 """, connection, transaction);
             open.Parameters.AddWithValue(asset.Id);
             open.Parameters.AddWithValue(resolved.TerminalId);
-            open.Parameters.AddWithValue(locationId);
+            open.Parameters.AddWithValue(command.LocationId);
             open.Parameters.AddWithValue(staleOpeningTree ? tree + 1 : tree);
             var installationId = Assert.IsType<Guid>(await open.ExecuteScalarAsync(ct));
 
@@ -158,16 +205,28 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
                 """SELECT pg_current_xact_id()::text AS "Value" """).SingleAsync(ct);
             if (race?.Pause is { } beforeFinalCheck)
                 await beforeFinalCheck(RegistrationPhase.BeforeFinalCheck, connection, ct);
-            await RequireAuthorizationAsync(db, target, terminalId, ct);
             result = new(asset.Id, installationId, correlation, ulong.Parse(xid, CultureInfo.InvariantCulture));
+            if (https is not null)
+            {
+                var opening = await db.AssetInstallations.AsNoTracking().Where(row => row.Id == installationId)
+                    .Select(row => new { row.OpenedTreeVersion, row.OpenedRecordedAtUtc }).SingleAsync(ct);
+                var validUntil = await db.Database.SqlQueryRaw<DateTime>(
+                    """SELECT (maintenance.record_audit_assert_actor())."ActorValidUntilUtc" AS "Value" """).SingleAsync(ct);
+                if (!https.OmitSessionReceipt)
+                    await EquipmentSessionReceipt.AppendAsync(db, actor.Current, command.Operation, asset.Id, installationId, ct);
+                evidence = new(result, actor.Current, command.Operation, connection.ProcessID, resolved.TerminalId, command.LocationId,
+                    opening.OpenedTreeVersion, opening.OpenedRecordedAtUtc, validUntil);
+                await https.StageAsync(evidence, ct);
+            }
+            await RequireAuthorizationAsync(db, target, command, ct);
         }, cancellationToken: cancellationToken);
-        return Assert.IsType<EquipmentRegistration>(result);
+        return (Assert.IsType<EquipmentRegistration>(result), evidence);
     }
 
     private async Task<PilotAuthorization> RequireAuthorizationAsync(MaintenanceContext db,
-        AuthorizationTarget.ParentCreate target, Guid expectedTerminalId, CancellationToken ct)
+        AuthorizationTarget.ParentCreate target, ScopedEquipmentCommand command, CancellationToken ct)
     {
-        var authorization = await ReadAuthorizationAsync(db, target, expectedTerminalId, ct);
+        var authorization = await ReadAuthorizationAsync(db, target, command, ct);
         var decision = await new OperationAuthorizer(authorization, authorization, authorization)
             .AuthorizeTypedAsync(authorization.Evidence.Request, ct);
         if (!decision.IsAllowed)
@@ -176,9 +235,9 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
     }
 
     private async Task<PilotAuthorization> ReadAuthorizationAsync(MaintenanceContext db,
-        AuthorizationTarget.ParentCreate target, Guid expectedTerminalId, CancellationToken ct)
+        AuthorizationTarget.ParentCreate target, ScopedEquipmentCommand command, CancellationToken ct)
     {
-        var actor = TargetActor;
+        var actor = command.Actor;
         // RecordAuditTransaction has already taken the account and session locks with this exact A2 pair.
         var accountKind = await db.Database.SqlQuery<int>($"""
             SELECT u."AccountKind"::integer AS "Value"
@@ -190,7 +249,7 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
                 AND s."SecurityStampAtIssue"=u."SecurityStamp" AND s."RevokedAtUtc" IS NULL
             """).SingleAsync(ct);
         var request = new TypedAuthorizationRequest(new(actor.AccountId, (AccountKind)accountKind, true, true),
-            actor.SessionId, Operation, target);
+            actor.SessionId, command.Operation, target);
 
         var locationId = Assert.IsType<ResourceReference.Location>(target.Parent).LocationId;
         var location = await db.Locations.AsNoTracking().Where(row => row.Id == locationId)
@@ -198,7 +257,7 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
         ResourceResolution resolution = location switch
         {
             null => new ResourceResolution.Missing(),
-            _ when location.TerminalId != expectedTerminalId => new ResourceResolution.ContextMismatch(),
+            _ when location.TerminalId != command.TerminalId => new ResourceResolution.ContextMismatch(),
             _ => new ResourceResolution.Found(new(target, location.TerminalId, ResourceVisibility.SharedPhysical))
         };
 
@@ -244,12 +303,15 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
         return new(new(request, resolution, [path]), observedAt);
     }
 
-    internal MaintenanceContext CreateContext(string? applicationName = null, bool includeErrorDetail = false, int? commandTimeout = null)
+    internal MaintenanceContext CreateContext(string? applicationName = null, bool includeErrorDetail = false, int? commandTimeout = null,
+        IInterceptor? interceptor = null)
     {
         var connection = new NpgsqlConnectionStringBuilder(pilot.ConnectionString) { Pooling = false, ApplicationName = applicationName };
         if (includeErrorDetail) connection.IncludeErrorDetail = true;
         if (commandTimeout.HasValue) connection.CommandTimeout = commandTimeout.Value;
-        return new(new DbContextOptionsBuilder<MaintenanceContext>().UseNpgsql(connection.ConnectionString).Options);
+        var options = new DbContextOptionsBuilder<MaintenanceContext>().UseNpgsql(connection.ConnectionString);
+        if (interceptor is not null) options.AddInterceptors(interceptor);
+        return new(options.Options);
     }
 
     public async ValueTask DisposeAsync()

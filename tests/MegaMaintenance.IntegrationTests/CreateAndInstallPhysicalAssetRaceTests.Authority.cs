@@ -154,7 +154,7 @@ public sealed partial class CreateAndInstallPhysicalAssetRaceTests
         return xid;
     }
 
-    private static async Task AssertDirectGrantStateAsync(NpgsqlConnection observer,
+    internal static async Task AssertDirectGrantStateAsync(NpgsqlConnection observer,
         CreateAndInstallPhysicalAssetTestSupport pilot, bool live, CancellationToken ct)
     {
         Assert.True(await ReadAsync<bool>(observer, """
@@ -173,7 +173,7 @@ public sealed partial class CreateAndInstallPhysicalAssetRaceTests
             """, ct, pilot.TerminalGrantId, pilot.PermissionId));
     }
 
-    private static async Task AssertCommittedAuthorityRevokeAsync(NpgsqlConnection observer,
+    internal static async Task AssertCommittedAuthorityRevokeAsync(NpgsqlConnection observer,
         CreateAndInstallPhysicalAssetTestSupport pilot, AuthorityRevocation revoked, CancellationToken ct)
     {
         Assert.True(await ReadAsync<bool>(observer, """
@@ -189,7 +189,7 @@ public sealed partial class CreateAndInstallPhysicalAssetRaceTests
             pilot.TerminalGrantId, pilot.PermissionId, pilot.TerminalId, pilot.OperatorActor.AccountId));
     }
 
-    private sealed record AuthorityRevocation(Guid CorrelationId, ulong Xid);
+    internal sealed record AuthorityRevocation(Guid CorrelationId, ulong Xid);
 
     private sealed record AuthorityRevokeActorContext(RecordActorSession Current) : IRecordActorContext;
 }
