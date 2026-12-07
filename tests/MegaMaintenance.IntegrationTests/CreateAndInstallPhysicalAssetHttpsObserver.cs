@@ -9,7 +9,8 @@ namespace MegaMaintenance.IntegrationTests;
 internal static class CreateAndInstallPhysicalAssetHttpsObserver
 {
     internal static async Task<EquipmentRegistrationResponse?> ConfirmAsync(CreateAndInstallPhysicalAssetTestSupport pilot,
-        EquipmentCommitEvidence expected, CancellationToken ct)
+        EquipmentCommitEvidence expected, CancellationToken ct,
+        Func<MaintenanceContext, Guid, CancellationToken, Task<bool>>? confirmCommand = null)
     {
         var registration = expected.Registration;
         if (registration.TransactionId < 3 || expected.WriterPid <= 0)
@@ -61,14 +62,16 @@ internal static class CreateAndInstallPhysicalAssetHttpsObserver
         if (!historicalCut || locationRevision is null || locationRevision.RecordedAtUtc > installation.OpenedRecordedAtUtc)
             return null;
 
-        if (!await HasExactRecordEvidenceAsync(observer, expected, ct))
+        if (await FindExactActorAuditIdAsync(observer, expected, ct) is not Guid actorAuditId)
+            return null;
+        if (confirmCommand is not null && !await confirmCommand(observer, actorAuditId, ct))
             return null;
 
         await snapshot.CommitAsync(ct);
         return new(asset.Id, installation.Id, installation.TerminalId, installation.LocationId, installation.OpenedRecordedAtUtc);
     }
 
-    private static async Task<bool> HasExactRecordEvidenceAsync(MaintenanceContext observer, EquipmentCommitEvidence expected,
+    private static async Task<Guid?> FindExactActorAuditIdAsync(MaintenanceContext observer, EquipmentCommitEvidence expected,
         CancellationToken ct)
     {
         var registration = expected.Registration;
@@ -80,21 +83,21 @@ internal static class CreateAndInstallPhysicalAssetHttpsObserver
             || row.DatabaseTransactionId != registration.TransactionId || row.ActorAccountId != expected.Actor.AccountId
             || row.ActorKind != AuditActorKind.Account || row.Outcome != AuditOutcome.Succeeded || row.ReasonCode != AuditReasonCode.None
             || row.RecordedAtUtc >= expected.ActorValidUntilUtc || row.ScopeOrganizationId is not null || row.AuthorityTargetKind != 0))
-            return false;
+            return null;
 
         var actorEvents = events.Where(row => row.EventKind == AuditEventKind.ActorValidated).ToArray();
         if (actorEvents.Length != 1)
-            return false;
+            return null;
 
         var actor = actorEvents[0];
         if (actor.TargetKind != RecordTargetKind.None
             || actor.RelatedResponsibilityId is not null || actor.ScopeTerminalId is not null
             || actor.ActorValidUntilUtc != expected.ActorValidUntilUtc
             || events.Any(row => row.RecordedAtUtc < actor.RecordedAtUtc))
-            return false;
+            return null;
 
         if (!await EquipmentSessionReceipt.MatchesAsync(observer, expected, actor.Id, ct))
-            return false;
+            return null;
 
         var eventIds = events.Select(row => row.Id).ToArray();
         var responsibilities = await observer.RecordResponsibilities.AsNoTracking()
@@ -103,10 +106,13 @@ internal static class CreateAndInstallPhysicalAssetHttpsObserver
         if (responsibilities.Length != 2 || responsibilities.Any(row => row.OriginKind != RecordOriginKind.AuthenticatedCreation
             || row.CreatedByAccountId != expected.Actor.AccountId || row.WorkOrganizationId is not null || row.WorkAssociationId is not null
             || row.CreatedRecordedAtUtc != row.ObservedAtUtc || row.ObservedAtUtc >= expected.ActorValidUntilUtc))
-            return false;
+            return null;
 
-        return HasTargetEvidence(responsibilities, events, RecordTargetKind.PhysicalAsset, registration.AssetId, null, null)
-            && HasTargetEvidence(responsibilities, events, RecordTargetKind.AssetInstallation, null, registration.InstallationId, expected.TerminalId);
+        if (!HasTargetEvidence(responsibilities, events, RecordTargetKind.PhysicalAsset, registration.AssetId, null, null)
+            || !HasTargetEvidence(responsibilities, events, RecordTargetKind.AssetInstallation, null, registration.InstallationId, expected.TerminalId))
+            return null;
+
+        return actor.Id;
     }
 
     private static bool HasTargetEvidence(RecordResponsibility[] responsibilities, AuditEvent[] events, RecordTargetKind kind,

@@ -113,6 +113,20 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
         return await observeActor(browser);
     }
 
+    internal async Task<RecordActorSession> OpenIndependentTargetSessionAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var target = await SessionTestAccounts.CreateAsync(Services, kind: AccountKind.MegaPersonnel);
+        using var browser = PilotAuthorityBootstrapTests.Browser(Address);
+        await PilotAuthorityBootstrapTests.LoginAsync(browser, target);
+        var actor = await observeActor(browser);
+        ct.ThrowIfCancellationRequested();
+        Assert.Equal(target.Id, actor.AccountId);
+        Assert.NotEqual(TargetActor.AccountId, actor.AccountId);
+        Assert.NotEqual(TargetActor.SessionId, actor.SessionId);
+        return actor;
+    }
+
     internal async Task<HttpClient> CreateOperatorBrowserAsync()
     {
         var browser = PilotAuthorityBootstrapTests.Browser(Address);
@@ -155,27 +169,40 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
 
     internal async Task<EquipmentRegistration> RegisterAsync(Guid terminalId, Guid locationId, bool staleOpeningTree = false,
         RegistrationRaceHooks? race = null, CancellationToken cancellationToken = default) =>
-        (await RegisterCoreAsync(new(terminalId, locationId, TargetActor, Operation, DirectRegistration),
-            staleOpeningTree, race, null, cancellationToken)).Registration;
+        Assert.IsType<EquipmentRegistration>((await RegisterCoreAsync(new(terminalId, locationId, TargetActor, Operation, DirectRegistration),
+            staleOpeningTree, race, null, cancellationToken)).Registration);
 
     internal async Task<EquipmentCommitEvidence> RegisterFromHttpsAsync(ScopedEquipmentCommand command, EquipmentHttpsControls controls,
         CancellationToken cancellationToken) =>
         Assert.IsType<EquipmentCommitEvidence>((await RegisterCoreAsync(command, controls.StaleOpeningTree,
             new(EquipmentHttpsControls.WriteApplicationName), controls, cancellationToken)).Evidence);
 
-    private async Task<(EquipmentRegistration Registration, EquipmentCommitEvidence? Evidence)> RegisterCoreAsync(
+    internal Task RegisterCommandAsync(ScopedEquipmentCommand command, string applicationName, EquipmentCommandHooks hooks,
+        CancellationToken ct, AuthorityGrantPair? authorityGrantPair = null) =>
+        RegisterCoreAsync(command, false, new(applicationName), null, ct, hooks, authorityGrantPair);
+
+    private async Task<(EquipmentRegistration? Registration, EquipmentCommitEvidence? Evidence)> RegisterCoreAsync(
         ScopedEquipmentCommand command, bool staleOpeningTree,
-        RegistrationRaceHooks? race, EquipmentHttpsControls? https, CancellationToken cancellationToken)
+        RegistrationRaceHooks? race, EquipmentHttpsControls? https, CancellationToken cancellationToken, EquipmentCommandHooks? hooks = null,
+        AuthorityGrantPair? authorityGrantPair = null)
     {
         // The migration login is confined to this test fixture. The host's normal DI and A2 connections use the runtime login.
         await using var db = CreateContext(race?.ApplicationName, race?.IncludeErrorDetail == true, race?.CommandTimeout, https?.CommitInterceptor);
         var actor = new CapturedActor(command.Actor);
         EquipmentRegistration? result = null;
         EquipmentCommitEvidence? evidence = null;
+        var authority = authorityGrantPair ?? new(pilot.TerminalGrantId, pilot.PermissionId);
         await new RecordAuditTransaction(db, actor).ExecuteAsync(async ct =>
         {
+            var ownsCommand = hooks is null || await hooks.TryReserve(db, ct);
             var target = new AuthorizationTarget.ParentCreate(new ResourceReference.Location(command.LocationId));
-            var authorization = await RequireAuthorizationAsync(db, target, command, ct);
+            var authorization = await RequireAuthorizationAsync(db, target, command, authority, ct);
+            if (!ownsCommand)
+            {
+                // A conflict can wait for the original transaction. Read only after fresh authorization.
+                await hooks!.ReadExisting(db, ct);
+                return;
+            }
             var resolved = Assert.IsType<ResourceResolution.Found>(authorization.Evidence.Resolution).Resource;
             var tree = await db.TerminalLocationHistoryHeads.Where(row => row.TerminalId == resolved.TerminalId)
                 .Select(row => row.LastTreeVersion).SingleAsync(ct);
@@ -206,27 +233,28 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
             if (race?.Pause is { } beforeFinalCheck)
                 await beforeFinalCheck(RegistrationPhase.BeforeFinalCheck, connection, ct);
             result = new(asset.Id, installationId, correlation, ulong.Parse(xid, CultureInfo.InvariantCulture));
-            if (https is not null)
+            if (https is not null || hooks is not null)
             {
                 var opening = await db.AssetInstallations.AsNoTracking().Where(row => row.Id == installationId)
                     .Select(row => new { row.OpenedTreeVersion, row.OpenedRecordedAtUtc }).SingleAsync(ct);
                 var validUntil = await db.Database.SqlQueryRaw<DateTime>(
                     """SELECT (maintenance.record_audit_assert_actor())."ActorValidUntilUtc" AS "Value" """).SingleAsync(ct);
-                if (!https.OmitSessionReceipt)
+                if (https?.OmitSessionReceipt != true)
                     await EquipmentSessionReceipt.AppendAsync(db, actor.Current, command.Operation, asset.Id, installationId, ct);
                 evidence = new(result, actor.Current, command.Operation, connection.ProcessID, resolved.TerminalId, command.LocationId,
                     opening.OpenedTreeVersion, opening.OpenedRecordedAtUtc, validUntil);
-                await https.StageAsync(evidence, ct);
+                if (https is not null) await https.StageAsync(evidence, ct);
+                if (hooks is not null) await hooks.Complete(db, evidence, ct);
             }
-            await RequireAuthorizationAsync(db, target, command, ct);
+            await RequireAuthorizationAsync(db, target, command, authority, ct);
         }, cancellationToken: cancellationToken);
-        return (Assert.IsType<EquipmentRegistration>(result), evidence);
+        return (result, evidence);
     }
 
-    private async Task<PilotAuthorization> RequireAuthorizationAsync(MaintenanceContext db,
-        AuthorizationTarget.ParentCreate target, ScopedEquipmentCommand command, CancellationToken ct)
+    private static async Task<PilotAuthorization> RequireAuthorizationAsync(MaintenanceContext db,
+        AuthorizationTarget.ParentCreate target, ScopedEquipmentCommand command, AuthorityGrantPair authority, CancellationToken ct)
     {
-        var authorization = await ReadAuthorizationAsync(db, target, command, ct);
+        var authorization = await ReadAuthorizationAsync(db, target, command, authority, ct);
         var decision = await new OperationAuthorizer(authorization, authorization, authorization)
             .AuthorizeTypedAsync(authorization.Evidence.Request, ct);
         if (!decision.IsAllowed)
@@ -234,8 +262,8 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
         return authorization;
     }
 
-    private async Task<PilotAuthorization> ReadAuthorizationAsync(MaintenanceContext db,
-        AuthorizationTarget.ParentCreate target, ScopedEquipmentCommand command, CancellationToken ct)
+    private static async Task<PilotAuthorization> ReadAuthorizationAsync(MaintenanceContext db,
+        AuthorizationTarget.ParentCreate target, ScopedEquipmentCommand command, AuthorityGrantPair authority, CancellationToken ct)
     {
         var actor = command.Actor;
         // RecordAuditTransaction has already taken the account and session locks with this exact A2 pair.
@@ -263,11 +291,11 @@ internal sealed class CreateAndInstallPhysicalAssetTestSupport(
 
         var grant = (await db.AccountTerminalGrants.FromSql($"""
             SELECT * FROM maintenance."AccountTerminalGrants"
-            WHERE "Id"={pilot.TerminalGrantId} AND "AccountId"={actor.AccountId} FOR SHARE
+            WHERE "Id"={authority.GrantId} AND "AccountId"={actor.AccountId} FOR SHARE
             """).AsNoTracking().ToArrayAsync(ct)).SingleOrDefault();
         var permission = grant is null ? null : (await db.AccountPermissionGrants.FromSql($"""
             SELECT * FROM maintenance."AccountPermissionGrants"
-            WHERE "Id"={pilot.PermissionId} AND "TerminalGrantId"={grant.Id} FOR SHARE
+            WHERE "Id"={authority.PermissionId} AND "TerminalGrantId"={grant.Id} FOR SHARE
             """).AsNoTracking().ToArrayAsync(ct)).SingleOrDefault();
         var observedAt = await db.Database.SqlQueryRaw<DateTime>(
             """SELECT clock_timestamp() AS "Value" """).SingleAsync(ct);
@@ -389,6 +417,10 @@ internal sealed record PilotSetupFault(Func<CreateAndInstallPhysicalAssetTestSup
     Func<Func<ValueTask>, ValueTask> ShutdownHost);
 
 internal sealed record EquipmentRegistration(Guid AssetId, Guid InstallationId, Guid CorrelationId, ulong TransactionId);
+
+internal sealed record EquipmentCommandHooks(Func<MaintenanceContext, CancellationToken, Task<bool>> TryReserve,
+    Func<MaintenanceContext, CancellationToken, Task> ReadExisting,
+    Func<MaintenanceContext, EquipmentCommitEvidence, CancellationToken, Task> Complete);
 
 internal sealed class EquipmentRegistrationDeniedException(AuthorizationDecision decision)
     : InvalidOperationException("Pilot equipment registration was denied.")
