@@ -189,11 +189,14 @@ internal sealed class CreateAndInstallPhysicalAssetHttpsTestSupport(
         if (length > 4096) return null;
         try
         {
-            var input = JsonSerializer.Deserialize<EquipmentRegistrationRequest>(buffer.AsSpan(0, length), RequestJson);
+            var input = DeserializeRequest(buffer.AsSpan(0, length));
             return input is { DisplayName: not null, SerialNumberPresence: not null } ? input : null;
         }
         catch (JsonException) { return null; }
     }
+
+    internal static EquipmentRegistrationRequest? DeserializeRequest(ReadOnlySpan<byte> body) =>
+        JsonSerializer.Deserialize<EquipmentRegistrationRequest>(body, RequestJson);
 
     private static IResult Denial(AuthorizationDecision decision) => decision.Reason switch
     {
