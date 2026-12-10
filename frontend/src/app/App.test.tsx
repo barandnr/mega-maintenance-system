@@ -1,136 +1,118 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { writeDemoSession } from '@/auth/demo-auth'
-import { useDemoAuth } from '@/auth/demo-auth-context'
+import { useAuth } from '@/auth/auth-context'
 import { useRouter } from '@/router/router-context'
 import { ROUTES } from '@/router/routes'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 import { App } from './App'
 
-function renderApp() {
-  return render(
-    <ThemeProvider>
-      <App />
-    </ThemeProvider>,
-  )
+
+async function renderApp() {
+  let view!: ReturnType<typeof render>
+  await act(async () => {
+    view = render(<ThemeProvider><App /></ThemeProvider>)
+  })
+  return view
 }
 
-function seedDemoSession(displayName = 'Demo Operatör', roleId: 'mega-personnel' | 'customer-manager' = 'mega-personnel') {
-  writeDemoSession({
-    displayName,
-    roleId,
-    roleLabel:
-      roleId === 'mega-personnel'
-        ? 'MEGA Teknik Sorumlusu (Örnek)'
-        : 'Müşteri Terminal Yöneticisi (Örnek)',
-    isDemo: true,
-  })
+const healthFetch = vi.fn<typeof fetch>()
+const sessionId = '00000000-0000-4000-8000-000000000001'
+let signedInUser: string | null
+
+function seedSession(userName = 'Pilot Kullanıcı') {
+  signedInUser = userName
 }
 
 function healthyResponse() {
-  return new Response('{"status":"healthy"}', { headers: { 'Content-Type': 'application/json' } })
+  return Response.json({ status: 'healthy' })
 }
 
 beforeEach(() => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockImplementation(() => Promise.resolve(healthyResponse())),
-  )
+  signedInUser = null
+  healthFetch.mockReset().mockImplementation(async () => healthyResponse())
+  vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+    switch (url) {
+      case '/api/auth/session':
+        return signedInUser
+          ? Response.json({ id: sessionId, userName: signedInUser })
+          : new Response(null, { status: 401 })
+      case '/api/auth/antiforgery':
+        return Response.json({ requestToken: 'test-csrf' })
+      case '/api/auth/login': {
+        const payload = JSON.parse(String(options?.body))
+        if (payload.password !== 'pilot-password') return new Response(null, { status: 401 })
+        signedInUser = payload.userName
+        return Response.json({ id: sessionId, userName: signedInUser })
+      }
+      case '/api/auth/logout':
+        signedInUser = null
+        return new Response(null, { status: 204 })
+      default:
+        return healthFetch(url, options)
+    }
+  }))
 })
 
-it('redirects unauthenticated root requests to the demo login screen without calling health', () => {
-  renderApp()
+it('A2 checks the backend session and ignores an old demo session before redirecting to login', async () => {
+  sessionStorage.setItem('mega-prototype-demo-session', '{"isDemo":true,"displayName":"Demo"}')
+  await renderApp()
   expect(window.location.pathname).toBe(ROUTES.login)
   expect(screen.getByRole('heading', { name: 'MEGA Çalışma Alanı Prototipi', level: 1 })).toBeInTheDocument()
-  expect(screen.getByText(/Gerçek kimlik doğrulaması yapılmaz/)).toBeInTheDocument()
-  expect(fetch).not.toHaveBeenCalled()
+  expect(fetch).toHaveBeenCalledWith('/api/auth/session', expect.objectContaining({ cache: 'no-store' }))
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
-it('validates login fields, toggles demo code visibility, and signs into the demo dashboard', async () => {
+it('A2 validates login fields, rejects invalid credentials, and signs in with an antiforgery token', async () => {
   const user = userEvent.setup()
-  renderApp()
-
-  await user.click(screen.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }))
-  expect(screen.getByRole('alert')).toHaveTextContent('Lütfen örnek bir kullanıcı adı girin')
-
-  await user.type(screen.getByLabelText('Kullanıcı adı (Örnek)'), 'tekniker.ali')
-  await user.click(screen.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }))
-  expect(screen.getByRole('alert')).toHaveTextContent('boş olmayan bir demo giriş metni')
-
-  const codeInput = screen.getByLabelText('Demo giriş kodu')
-  expect(codeInput).toHaveAttribute('type', 'password')
-  await user.click(screen.getByRole('button', { name: 'Giriş kodunu göster' }))
-  expect(codeInput).toHaveAttribute('type', 'text')
-  await user.click(screen.getByRole('button', { name: 'Giriş kodunu gizle' }))
-  expect(codeInput).toHaveAttribute('type', 'password')
-
-  await user.type(codeInput, 'onizleme')
-  await user.selectOptions(screen.getByLabelText('Örnek görünüm profili'), 'customer-manager')
-  await user.click(screen.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }))
-
-  expect(window.location.pathname).toBe(ROUTES.dashboard)
-  expect(screen.getByRole('heading', { name: 'Ana Panel', level: 1 })).toBeInTheDocument()
-  expect(screen.getAllByText('tekniker.ali').length).toBeGreaterThanOrEqual(1)
-  expect(screen.getByText(/Örnek \/ Demo Veri \(Prototip Modu\)/)).toBeInTheDocument()
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
-})
-
-it('supports quick demo sign-in and demo sign-out back to login', async () => {
-  const user = userEvent.setup()
-  renderApp()
-
-  await user.click(screen.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }))
-  expect(window.location.pathname).toBe(ROUTES.dashboard)
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
-
-  await user.click(screen.getByRole('button', { name: 'Çıkış Yap (Demo)' }))
+  await renderApp()
+  const submit = screen.getByRole('button', { name: 'Giriş Yap' })
+  await user.click(submit)
+  expect(screen.getByRole('alert')).toHaveTextContent('Kullanıcı adınızı girin.')
+  const name = screen.getByLabelText('Kullanıcı adı')
+  const password = screen.getByLabelText('Parola', { exact: true })
+  await user.type(name, 'tekniker.ali')
+  await user.click(submit)
+  expect(password).toHaveAccessibleDescription('Parolanızı girin.')
+  expect(password).toHaveAttribute('type', 'password')
+  await user.click(screen.getByRole('button', { name: 'Parolayı göster' }))
+  expect(password).toHaveAttribute('type', 'text')
+  await user.click(screen.getByRole('button', { name: 'Parolayı gizle' }))
+  await user.type(password, 'wrong-password')
+  await user.click(submit)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Kullanıcı adı veya parola hatalı.')
   expect(window.location.pathname).toBe(ROUTES.login)
-  expect(screen.getByRole('heading', { name: 'Oturum Başlat (Demo)' })).toBeInTheDocument()
+  await user.type(password, 'pilot-password')
+  await user.click(submit)
+  expect(await screen.findByRole('heading', { name: 'Ana Panel', level: 1 })).toBeInTheDocument()
+  expect(fetch).toHaveBeenCalledWith('/api/auth/login', expect.objectContaining({
+    method: 'POST',
+    headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'test-csrf' }),
+    body: JSON.stringify({ userName: 'tekniker.ali', password: 'pilot-password' }),
+  }))
+  expect(sessionStorage.getItem('mega-prototype-demo-session')).toBeNull()
+  expect(screen.getByText(/Örnek \/ Demo Veri \(Prototip Modu\)/)).toBeInTheDocument()
 })
 
-it('marks only the missing login field invalid and clears its error when corrected', async () => {
+it('A2 restores the server session after a remount and signs out through the backend', async () => {
   const user = userEvent.setup()
-  renderApp()
-
-  const name = screen.getByLabelText('Kullanıcı adı (Örnek)')
-  const code = screen.getByLabelText('Demo giriş kodu')
-  const submit = screen.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' })
-
-  await user.type(name, 'demo.tekniker')
-  await user.click(submit)
-  expect(name).not.toHaveAttribute('aria-invalid', 'true')
-  expect(code).toHaveAttribute('aria-invalid', 'true')
-  expect(code).toHaveAccessibleDescription(/boş olmayan bir demo giriş metni/)
-
-  await user.type(code, 'ornek-kod')
-  expect(code).not.toHaveAttribute('aria-invalid', 'true')
-  await user.clear(name)
-  await user.click(submit)
-  expect(name).toHaveAttribute('aria-invalid', 'true')
-  expect(name).toHaveAccessibleDescription(/örnek bir kullanıcı adı/)
-  expect(code).not.toHaveAttribute('aria-invalid', 'true')
-})
-
-it('explains the shared demo data for both profile labels before and after sign-in', async () => {
-  const user = userEvent.setup()
-  renderApp()
-
-  const profile = screen.getByLabelText('Örnek görünüm profili')
-  await user.selectOptions(profile, 'mega-personnel')
-  expect(profile).toHaveAccessibleDescription(/her iki profil de aynı sentetik verileri/i)
-  await user.selectOptions(profile, 'customer-manager')
-  expect(profile).toHaveAccessibleDescription(/her iki profil de aynı sentetik verileri/i)
-
-  await user.click(screen.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }))
-  expect(screen.getByText(/her iki profil de aynı sentetik verileri/i)).toBeInTheDocument()
-  expect(screen.getByText('Marmara Dolum Terminali (Örnek)')).toBeInTheDocument()
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
+  seedSession()
+  const view = await renderApp()
+  expect(screen.getByRole('heading', { name: 'Ana Panel', level: 1 })).toBeInTheDocument()
+  view.unmount()
+  await renderApp()
+  expect(screen.getByRole('heading', { name: 'Ana Panel', level: 1 })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Çıkış Yap' }))
+  expect(await screen.findByRole('heading', { name: 'Oturum Başlat' })).toBeInTheDocument()
+  expect(fetch).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({
+    method: 'POST', headers: expect.objectContaining({ 'X-CSRF-TOKEN': 'test-csrf' }),
+  }))
+  expect(window.location.pathname).toBe(ROUTES.login)
 })
 
 it('navigates between Ana Panel and Sistem Durumu via SPA links and browser history', async () => {
-  seedDemoSession()
+  seedSession()
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
 
   expect(screen.getByRole('heading', { name: 'Ana Panel', level: 1 })).toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
@@ -167,8 +149,8 @@ it('navigates between Ana Panel and Sistem Durumu via SPA links and browser hist
 })
 
 it('shows the dashboard health summary states and planned modules as disabled', async () => {
-  seedDemoSession()
-  renderApp()
+  seedSession()
+  await renderApp()
 
   const navigation = screen.getByRole('navigation', { name: 'Ana navigasyon' })
   expect(within(navigation).getByRole('link', { name: 'Ana Panel' })).toHaveAttribute(
@@ -197,9 +179,9 @@ it('shows the dashboard health summary states and planned modules as disabled', 
 })
 
 it('keeps the existing dashboard totals and opens details from a terminal record', async () => {
-  seedDemoSession()
+  seedSession()
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
 
   const summaries = within(screen.getByRole('region', { name: 'Örnek özet göstergeleri' }))
@@ -227,10 +209,10 @@ it.each([
   ['term-karadeniz', 'Karadeniz Kıyı Terminali (Örnek)', 4, 'karadeniz-ada-01'],
   ['term-anadolu', 'İç Anadolu Depolama Terminali (Örnek)', 3, 'anadolu-ada-01'],
 ] as const)('shows only the %s island records from the terminal summary', async (id, name, count, islandId) => {
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', `/terminaller/${id}`)
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
 
   const main = within(screen.getByRole('main'))
   expect(main.getByRole('heading', { name, level: 1 })).toBeInTheDocument()
@@ -247,7 +229,7 @@ it.each([
   expect(window.location.pathname).toBe(`/terminaller/${id}/dolum-adalari/${islandId}`)
   expect(main.getByRole('heading', { name: 'Dolum Adası 1', level: 1 })).toHaveFocus()
   expect(document.title).toBe(`Dolum Adası 1 · ${name} | MEGA Maintenance System`)
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -256,27 +238,27 @@ it.each([
   ['/terminaller/term-marmara/dolum-adalari/bilinmeyen', 'Dolum adası bulunamadı', 'Dolum adalarına dön', '/terminaller/term-marmara/dolum-adalari'],
   ['/terminaller/term-marmara/dolum-adalari/ege-ada-01', 'Dolum adası bulunamadı', 'Dolum adalarına dön', '/terminaller/term-marmara/dolum-adalari'],
   ['/terminaller/term-marmara/dolum-adalari/marmara-ada-01/fazla', 'Terminal bulunamadı', 'Terminallere dön', '/terminaller'],
-] as const)('handles the invalid island address %s', (url, heading, label, back) => {
-  seedDemoSession()
+] as const)('handles the invalid island address %s', async (url, heading, label, back) => {
+  seedSession()
   window.history.replaceState(null, '', url)
-  renderApp()
+  await renderApp()
 
   expect(screen.getByRole('heading', { name: heading, level: 1 })).toBeInTheDocument()
   expect(document.title).toBe(`${heading} | MEGA Maintenance System`)
   expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', back)
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
-it.each(['mega-personnel', 'customer-manager'] as const)('shows the same island detail to %s', (profile) => {
-  seedDemoSession('Demo Operatör', profile)
+it.each(['pilot-user-a', 'pilot-user-b'] as const)('shows the same island detail to %s', async (profile) => {
+  seedSession(profile)
   window.history.replaceState(null, '', '/terminaller/term-ege/dolum-adalari/ege-ada-01')
-  renderApp()
+  await renderApp()
 
   const main = within(screen.getByRole('main'))
   expect(main.getByRole('heading', { name: 'Dolum Adası 1', level: 1 })).toBeInTheDocument()
   expect(main.getByText('Ege Dağıtım Terminali (Örnek)', { exact: true })).toBeInTheDocument()
   expect(document.title).toBe('Dolum Adası 1 · Ege Dağıtım Terminali (Örnek) | MEGA Maintenance System')
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -285,10 +267,10 @@ it.each([
   ['term-karadeniz', 14],
   ['term-anadolu', 10],
 ] as const)('opens every %s equipment link from its terminal summary', async (id, count) => {
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', `/terminaller/${id}`)
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
 
   const main = within(screen.getByRole('main'))
   const summary = main.getByRole('link', { name: /Ekipmanlar/ })
@@ -305,14 +287,14 @@ it.each([
   for (const href of hrefs) {
     expect(href).toMatch(new RegExp(`^${path}/eq-\\d{3}$`))
   }
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
-it.each(['mega-personnel', 'customer-manager'] as const)('shows both non-island equipment cases to %s', async (profile) => {
-  seedDemoSession('Demo Operatör', profile)
+it.each(['pilot-user-a', 'pilot-user-b'] as const)('shows both non-island equipment cases to %s', async (profile) => {
+  seedSession(profile)
   window.history.replaceState(null, '', '/terminaller/term-ege/ekipmanlar')
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
 
   const main = within(screen.getByRole('main'))
   const detailCases = [
@@ -326,7 +308,7 @@ it.each(['mega-personnel', 'customer-manager'] as const)('shows both non-island 
     expect(main.getByText(label, { exact: true })).toBeInTheDocument()
     await user.click(main.getByRole('link', { name: 'Ekipmanlara dön' }))
   }
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -337,32 +319,32 @@ it.each([
   ['/terminaller/term-ege/dolum-adalari/ege-ada-02/ekipmanlar/eq-023', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/dolum-adalari/ege-ada-02/ekipmanlar'],
   ['/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar/eq-039', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar'],
   ['/terminaller/term-ege/ekipmanlar/eq-023/fazla', 'Terminal bulunamadı', 'Terminallere dön', '/terminaller'],
-] as const)('handles the invalid equipment address %s in its own scope', (url, heading, label, back) => {
-  seedDemoSession()
+] as const)('handles the invalid equipment address %s in its own scope', async (url, heading, label, back) => {
+  seedSession()
   window.history.replaceState(null, '', url + '?q=BATI&durum=planned-maintenance')
-  renderApp()
+  await renderApp()
 
   const main = within(screen.getByRole('main'))
   expect(main.getByRole('heading', { name: heading, level: 1 })).toBeInTheDocument()
   expect(main.getByRole('link', { name: label })).toHaveAttribute('href', back + '?q=BATI&durum=planned-maintenance')
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
 it.each([
   '/terminaller/term-ege/ekipmanlar',
   '/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar/eq-023',
-])('preserves the demo sign-in gate for %s', (url) => {
+])('preserves the sign-in gate for %s', async (url) => {
   window.history.replaceState(null, '', url)
-  renderApp()
+  await renderApp()
   expect(window.location.pathname).toBe('/giris')
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
 it('combines Turkish terminal or region search with status and can clear an empty result', async () => {
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', '/terminaller')
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
 
   expect(screen.getByRole('heading', { name: 'Terminaller', level: 1 })).toBeInTheDocument()
   expect(screen.getByRole('status')).toHaveTextContent('4 terminal')
@@ -385,7 +367,7 @@ it('combines Turkish terminal or region search with status and can clear an empt
   expect(query).toHaveValue('')
   expect(query).toHaveFocus()
   expect(screen.getByRole('status')).toHaveTextContent('4 terminal')
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -395,22 +377,22 @@ it.each([
   '/terminaller/term-ege/dolum-adalari',
   '/terminaller/term-ege/dolum-adalari/ege-ada-01',
 ])(
-  'redirects signed-out terminal URL %s to demo login without calling the API',
-  (path) => {
+  'redirects signed-out terminal URL %s to login without checking health',
+  async (path) => {
     window.history.replaceState(null, '', path)
-    renderApp()
+    await renderApp()
 
     expect(window.location.pathname).toBe('/giris')
     expect(screen.getByRole('heading', { name: 'MEGA Çalışma Alanı Prototipi', level: 1 })).toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(healthFetch).not.toHaveBeenCalled()
   },
 )
 
 it('reads URL filters, ignores unknown statuses, and removes filters when cleared', async () => {
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', '/terminaller?q=%C4%B0%C3%87+ANADOLU&durum=bilinmeyen')
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
 
   const query = screen.getByRole('searchbox', { name: 'Terminal ara' })
   expect(query).toHaveValue('İÇ ANADOLU')
@@ -431,38 +413,38 @@ it('reads URL filters, ignores unknown statuses, and removes filters when cleare
 it.each(['/terminaller/bilinmeyen', '/terminaller/%ZZ', '/terminaller/term-marmara/fazla'])(
   'offers the terminal list for invalid terminal URL %s',
   async (path) => {
-    seedDemoSession()
+    seedSession()
     window.history.replaceState(null, '', path)
     const user = userEvent.setup()
-    renderApp()
+    await renderApp()
 
     expect(screen.getByRole('heading', { name: 'Terminal bulunamadı', level: 1 })).toBeInTheDocument()
     expect(document.title).toBe('Terminal bulunamadı | MEGA Maintenance System')
     await user.click(screen.getByRole('link', { name: 'Terminallere dön' }))
     expect(window.location.pathname).toBe('/terminaller')
     expect(screen.getByRole('heading', { name: 'Terminaller', level: 1 })).toHaveFocus()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(healthFetch).not.toHaveBeenCalled()
   },
 )
 
-it.each(['mega-personnel', 'customer-manager'] as const)('shows the same synthetic detail for %s', (profile) => {
-  seedDemoSession('Demo Operatör', profile)
+it.each(['pilot-user-a', 'pilot-user-b'] as const)('shows the same synthetic detail for %s', async (profile) => {
+  seedSession(profile)
   window.history.replaceState(null, '', '/terminaller/term-karadeniz')
-  renderApp()
+  await renderApp()
 
   expect(screen.getByRole('heading', { name: 'Karadeniz Kıyı Terminali (Örnek)', level: 1 })).toBeInTheDocument()
   expect(screen.getByText('Servis Kaydı Açık', { exact: true })).toBeInTheDocument()
   expect(screen.getByText('4', { exact: true })).toBeInTheDocument()
   expect(screen.getByText('14', { exact: true })).toBeInTheDocument()
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
 })
 
 it('displays health states on Sistem Durumu, allows retry, and handles timeout/unmount cleanly', async () => {
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', ROUTES.systemHealth)
-  vi.mocked(fetch).mockRejectedValueOnce(new Error('synthetic internal detail'))
+  healthFetch.mockRejectedValueOnce(new Error('synthetic internal detail'))
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
 
   expect(screen.getByRole('heading', { name: 'Sistem Bağlantısı', level: 1 })).toBeInTheDocument()
   await waitFor(() =>
@@ -472,27 +454,27 @@ it('displays health states on Sistem Durumu, allows retry, and handles timeout/u
 
   await user.click(screen.getByRole('button', { name: 'Yeniden kontrol et' }))
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
-  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(healthFetch).toHaveBeenCalledTimes(2)
 })
 
 it('shows a safe message for an unexpected API response on Sistem Durumu', async () => {
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', ROUTES.systemHealth)
-  vi.mocked(fetch).mockResolvedValue(
+  healthFetch.mockResolvedValue(
     new Response('{"detail":"synthetic internal detail"}', {
       headers: { 'Content-Type': 'application/json' },
     }),
   )
-  renderApp()
+  await renderApp()
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Beklenmeyen yanıt'))
   expect(screen.queryByText('synthetic internal detail')).not.toBeInTheDocument()
 })
 
 it('bounds a stalled request and re-enables retry after timeout', async () => {
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', ROUTES.systemHealth)
   vi.useFakeTimers()
-  vi.mocked(fetch).mockImplementation(
+  healthFetch.mockImplementation(
     (_url, options) =>
       new Promise((_resolve, reject) => {
         options?.signal?.addEventListener('abort', () =>
@@ -500,7 +482,7 @@ it('bounds a stalled request and re-enables retry after timeout', async () => {
         )
       }),
   )
-  renderApp()
+  await renderApp()
 
   await act(() => vi.advanceTimersByTimeAsync(8000))
 
@@ -510,17 +492,17 @@ it('bounds a stalled request and re-enables retry after timeout', async () => {
 })
 
 it('aborts a pending request when the screen unmounts', async () => {
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', ROUTES.systemHealth)
   let signal: AbortSignal | null | undefined
-  vi.mocked(fetch).mockImplementation(
+  healthFetch.mockImplementation(
     (_url, options) =>
       new Promise((_resolve, reject) => {
         signal = options?.signal
         signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
       }),
   )
-  const view = renderApp()
+  const view = await renderApp()
   view.unmount()
   expect(signal?.aborted).toBe(true)
   await act(() => Promise.resolve())
@@ -528,15 +510,15 @@ it('aborts a pending request when the screen unmounts', async () => {
 
 it('offers an explicit not-found screen for unknown paths both signed in and signed out', async () => {
   window.history.replaceState(null, '', '/unknown')
-  const view = renderApp()
+  const view = await renderApp()
   expect(screen.getByRole('heading', { name: 'Sayfa bulunamadı' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Giriş ekranına dön' })).toHaveAttribute('href', ROUTES.login)
-  expect(fetch).not.toHaveBeenCalled()
+  expect(healthFetch).not.toHaveBeenCalled()
   view.unmount()
 
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', '/unknown')
-  renderApp()
+  await renderApp()
   expect(screen.getByRole('heading', { name: 'Sayfa bulunamadı' })).toBeInTheDocument()
   const backLink = screen.getByRole('link', { name: 'Ana panele dön' })
   expect(backLink).toHaveAttribute('href', ROUTES.dashboard)
@@ -547,10 +529,10 @@ it('offers an explicit not-found screen for unknown paths both signed in and sig
 })
 
 it('redirects signed-in users away from login route and keeps theme controls working', async () => {
-  seedDemoSession()
+  seedSession()
   window.history.replaceState(null, '', ROUTES.login)
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
 
   expect(window.location.pathname).toBe(ROUTES.dashboard)
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
@@ -564,14 +546,14 @@ it('redirects signed-in users away from login route and keeps theme controls wor
 
 it('starts with a saved dark theme, respects invalid storage fallback, and tolerates blocked storage', async () => {
   localStorage.setItem('mega-theme', 'dark')
-  const view = renderApp()
+  const view = await renderApp()
   expect(document.documentElement).toHaveClass('dark')
   expect(screen.getByRole('button', { name: 'Açık temaya geç' })).toBeInTheDocument()
   view.unmount()
 
   localStorage.setItem('mega-theme', 'invalid')
   vi.mocked(window.matchMedia).mockReturnValue({ matches: true } as MediaQueryList)
-  const view2 = renderApp()
+  const view2 = await renderApp()
   expect(document.documentElement).toHaveClass('dark')
   view2.unmount()
 
@@ -582,16 +564,18 @@ it('starts with a saved dark theme, respects invalid storage fallback, and toler
     throw new Error('Storage blocked')
   })
   const user = userEvent.setup()
-  renderApp()
-  await user.click(screen.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }))
+  await renderApp()
+  await user.type(screen.getByLabelText('Kullanıcı adı'), 'pilot-user')
+  await user.type(screen.getByLabelText('Parola', { exact: true }), 'pilot-password')
+  await user.click(screen.getByRole('button', { name: 'Giriş Yap' }))
   expect(screen.getByRole('heading', { name: 'Ana Panel', level: 1 })).toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
 })
 
 it('opens a labelled mobile dialog, closes on navigation or Escape, and restores focus', async () => {
-  seedDemoSession()
+  seedSession()
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
 
   const trigger = screen.getByRole('button', { name: 'Menüyü aç' })
@@ -611,9 +595,9 @@ it('opens a labelled mobile dialog, closes on navigation or Escape, and restores
 })
 
 it('makes the skip link the first keyboard destination and throws outside providers', async () => {
-  seedDemoSession()
+  seedSession()
   const user = userEvent.setup()
-  renderApp()
+  await renderApp()
   await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Bağlantı başarılı'))
 
   await user.tab()
@@ -626,9 +610,9 @@ it('makes the skip link the first keyboard destination and throws outside provid
     return null
   }
   function BrokenAuthConsumer() {
-    useDemoAuth()
+    useAuth()
     return null
   }
   expect(() => render(<BrokenRouterConsumer />)).toThrow('useRouter must be used within RouterProvider')
-  expect(() => render(<BrokenAuthConsumer />)).toThrow('useDemoAuth must be used within DemoAuthProvider')
+  expect(() => render(<BrokenAuthConsumer />)).toThrow('useAuth must be used within AuthProvider')
 })

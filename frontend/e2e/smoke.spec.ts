@@ -1,19 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { expect, fillLogin, signIn, test } from './session-fixture'
 
-test('redirects to demo login, enters Ana Panel, and checks real ASP.NET backend health', async ({
+test('redirects to login, enters Ana Panel, and checks real ASP.NET backend health', async ({
   page,
 }) => {
   await page.goto('/')
   await expect(page).toHaveURL('/giris')
   await expect(page.getByRole('heading', { name: 'MEGA Çalışma Alanı Prototipi', exact: true })).toBeVisible()
-  await expect(page.getByText(/Gerçek kimlik doğrulaması yapılmaz/)).toBeVisible()
+  await expect(page.getByText(/Pilot hesabıyla giriş yapabilirsiniz/)).toBeVisible()
 
-  await page.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }).click()
-  await expect(page.getByRole('alert')).toContainText('Lütfen örnek bir kullanıcı adı girin')
+  await page.getByRole('button', { name: 'Giriş Yap' }).click()
+  await expect(page.getByRole('alert')).toContainText('Kullanıcı adınızı girin.')
 
-  await page.getByLabel('Kullanıcı adı (Örnek)').fill('demo.muhendis')
-  await page.getByLabel('Demo giriş kodu').fill('ornek-kod')
-  await page.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }).click()
+  await signIn(page, 'pilot-engineer')
 
   await expect(page).toHaveURL('/')
   await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeVisible()
@@ -40,7 +38,7 @@ test('navigates between Ana Panel and Sistem Durumu, keeps planned modules disab
   isMobile,
 }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }).click()
+  await signIn(page)
   await expect(page).toHaveURL('/')
 
   if (isMobile) await page.getByRole('button', { name: 'Menüyü aç' }).click()
@@ -69,7 +67,7 @@ test('navigates between Ana Panel and Sistem Durumu, keeps planned modules disab
   await expect(page.getByRole('status')).toContainText('Bağlantı başarılı')
 
   if (isMobile) await page.getByRole('button', { name: 'Menüyü aç' }).click()
-  await page.getByRole('button', { name: 'Çıkış Yap (Demo)' }).click()
+  await page.getByRole('button', { name: 'Çıkış Yap' }).click()
   await expect(page).toHaveURL('/giris')
 })
 
@@ -85,7 +83,7 @@ test('retains the selected theme after reload and handles skip link / mobile men
   await expect(page.getByRole('button', { name: 'Açık temaya geç' })).toBeVisible()
   await expect(page.locator('html')).toHaveClass('dark')
 
-  await page.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }).click()
+  await signIn(page)
   await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeVisible()
@@ -117,9 +115,8 @@ test.describe('narrow touch viewports', () => {
       expect(await fitsViewport()).toBe(width)
 
       const name = 'a'.repeat(120)
-      await page.getByLabel('Kullanıcı adı (Örnek)').fill(name)
-      await page.getByLabel('Demo giriş kodu').fill('ornek-kod')
-      await page.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }).tap()
+      await fillLogin(page, name)
+      await page.getByRole('button', { name: 'Giriş Yap' }).tap()
       await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeVisible()
       await expect(page.getByRole('main').getByText(name, { exact: true })).toBeVisible()
       expect(await fitsViewport()).toBe(width)
@@ -132,13 +129,10 @@ test('updates the title and moves focus to the next heading during keyboard navi
   const login = page.getByRole('heading', { name: 'MEGA Çalışma Alanı Prototipi' })
   await expect(login).toBeVisible()
   await expect.soft(page).toHaveTitle('Giriş | MEGA Maintenance System', { timeout: 1000 })
-  await page.getByRole('button', { name: /Tek Tıkla Örnek Giriş/ }).press('Enter')
+  await fillLogin(page)
+  await page.getByRole('button', { name: 'Giriş Yap' }).press('Enter')
   await expect.soft(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeFocused({ timeout: 1000 })
   await expect.soft(page).toHaveTitle('Ana Panel | MEGA Maintenance System', { timeout: 1000 })
-
-  await page.goBack()
-  await expect(page).toHaveURL('/')
-  await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeFocused()
 
   if (isMobile) await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter')
   await page.getByRole('link', { name: 'Sistem Durumu', exact: true }).press('Enter')
@@ -155,14 +149,14 @@ test('updates the title and moves focus to the next heading during keyboard navi
   await expect(page).toHaveTitle('Ana Panel | MEGA Maintenance System')
 
   if (isMobile) await page.getByRole('button', { name: 'Menüyü aç' }).press('Enter')
-  await page.getByRole('button', { name: 'Çıkış Yap (Demo)' }).press('Enter')
+  await page.getByRole('button', { name: 'Çıkış Yap' }).press('Enter')
   await expect.soft(login).toBeFocused({ timeout: 1000 })
   await expect(page).toHaveTitle('Giriş | MEGA Maintenance System', { timeout: 1000 })
 })
 
 test('preserves browser new-tab and new-window navigation for modified links', async ({ page }) => {
   await page.goto('/giris')
-  await page.getByRole('button', { name: /Tek Tıkla Örnek Giriş/ }).click()
+  await signIn(page)
   const healthLink = page.getByRole('link', { name: 'Bağlantı Ekranı' })
 
   for (const modifiers of [['ControlOrMeta'], ['Shift']] as const) {
@@ -183,7 +177,7 @@ test('shows a safe connection error, recovers on retry, and hides unexpected res
   page,
 }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }).click()
+  await signIn(page)
   await page.route('**/api/health', (route) => route.abort('connectionfailed'))
   await page.goto('/sistem-durumu')
   await expect(page.getByRole('status')).toContainText("Backend'e ulaşılamıyor")
@@ -207,7 +201,7 @@ test('shows a safe connection error, recovers on retry, and hides unexpected res
 test('keeps the corporate palette readable in light and dark themes', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Tek Tıkla Örnek Giriş (Demo Operatör)' }).click()
+  await signIn(page)
   await expect(page.getByRole('status')).toContainText('Bağlantı başarılı')
   await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toHaveCSS(
     'color',

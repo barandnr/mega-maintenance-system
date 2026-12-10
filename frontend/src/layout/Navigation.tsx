@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import {
   Activity,
   Building2,
@@ -12,7 +12,7 @@ import {
   MonitorCog,
   Wrench,
 } from 'lucide-react'
-import { useDemoAuth } from '@/auth/demo-auth-context'
+import { useAuth } from '@/auth/auth-context'
 import { Button } from '@/components/ui/button'
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
@@ -38,13 +38,23 @@ const plannedModules = [
 
 export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
   const { pathname, search, navigate } = useRouter()
-  const { session, signOutDemo } = useDemoAuth()
+  const { session, signOut } = useAuth()
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState(false)
   const availabilityId = useId()
 
-  const handleSignOut = () => {
-    signOutDemo()
-    navigate(ROUTES.login, { replace: true })
-    onNavigate?.()
+  const handleSignOut = async () => {
+    setSigningOut(true)
+    setSignOutError(false)
+    try {
+      await signOut()
+      navigate(ROUTES.login, { replace: true })
+      onNavigate?.()
+    } catch {
+      setSignOutError(true)
+    } finally {
+      setSigningOut(false)
+    }
   }
 
   return (
@@ -105,21 +115,22 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
         {session ? (
           <div className="rounded-xl border bg-background/70 px-3.5 py-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="truncate text-[12px] font-bold text-heading">{session.displayName}</p>
+              <p className="truncate text-[12px] font-bold text-heading">{session.userName}</p>
               <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-secondary-text">
-                DEMO
+                PİLOT
               </span>
             </div>
-            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{session.roleLabel}</p>
             <Button
               type="button"
               variant="outline"
               onClick={handleSignOut}
+              disabled={signingOut}
               className="mt-3 h-9 w-full justify-center gap-2 text-[12px]"
             >
               <LogOut size={14} aria-hidden="true" />
-              Çıkış Yap (Demo)
+              Çıkış Yap
             </Button>
+            {signOutError && <p role="alert" className="mt-2 text-[11px]">Çıkış yapılamadı. Tekrar deneyin.</p>}
           </div>
         ) : null}
         <p className="px-2 text-[11px] leading-5 text-secondary-text">
