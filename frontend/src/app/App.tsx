@@ -46,7 +46,8 @@ function AppRoutes() {
   }, [navigate, redirect])
 
   useEffect(() => {
-    if (checkingSession || redirect) {
+    if (checkingSession) return
+    if (redirect) {
       previousPath.current = null
       return
     }
