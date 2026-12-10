@@ -21,7 +21,8 @@ public sealed class AuthorityFoundationTests(IdentityDatabaseFixture database)
         await using var scope = store.Records.Factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MaintenanceContext>();
         Assert.False(context.Database.HasPendingModelChanges());
-        Assert.Equal([AuthorizationLockMigrationTestStore.MigrationId, InventoryReadAuditMigrationTestStore.MigrationId],
+        Assert.Equal([AuthorizationLockMigrationTestStore.MigrationId, InventoryReadAuditMigrationTestStore.MigrationId,
+            EquipmentRegistrationCommandLedgerMigrationTests.MigrationId(context)],
             await context.Database.GetPendingMigrationsAsync());
         var association = await context.OrganizationTerminalAssociations.SingleAsync();
         Assert.Equal(id, association.Id);
@@ -34,7 +35,7 @@ public sealed class AuthorityFoundationTests(IdentityDatabaseFixture database)
         Assert.Equal(store.Records.Session.User.Id, audit.ActorAccountId);
         Assert.Equal(store.OrganizationId, audit.ScopeOrganizationId);
         Assert.Equal(store.TerminalId, audit.ScopeTerminalId);
-        Assert.Equal(17, context.Model.GetEntityTypes().Count());
+        Assert.Equal(18, context.Model.GetEntityTypes().Count());
         Assert.Empty(await context.AccountTerminalGrants.ToArrayAsync());
         Assert.Empty(await context.AccountPermissionGrants.ToArrayAsync());
     }

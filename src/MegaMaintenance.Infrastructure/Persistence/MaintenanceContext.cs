@@ -19,6 +19,7 @@ public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> opti
     public DbSet<InventoryReadAuditDetail> InventoryReadAuditDetails => Set<InventoryReadAuditDetail>();
     public DbSet<PhysicalAsset> PhysicalAssets => Set<PhysicalAsset>();
     public DbSet<AssetInstallation> AssetInstallations => Set<AssetInstallation>();
+    internal DbSet<EquipmentRegistrationCommand> EquipmentRegistrationCommands => Set<EquipmentRegistrationCommand>();
     public DbSet<FunctionalPosition> FunctionalPositions => Set<FunctionalPosition>();
     public DbSet<FunctionalPositionRevision> FunctionalPositionRevisions => Set<FunctionalPositionRevision>();
     public DbSet<Organization> Organizations => Set<Organization>();
@@ -40,6 +41,7 @@ public sealed class MaintenanceContext(DbContextOptions<MaintenanceContext> opti
         modelBuilder.ApplyConfiguration(new InventoryReadAuditDetailConfiguration());
         modelBuilder.ApplyConfiguration(new PhysicalAssetConfiguration());
         modelBuilder.ApplyConfiguration(new AssetInstallationConfiguration());
+        modelBuilder.ApplyConfiguration(new EquipmentRegistrationCommandConfiguration());
         modelBuilder.ApplyConfiguration(new FunctionalPositionConfiguration());
         modelBuilder.ApplyConfiguration(new FunctionalPositionRevisionConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationConfiguration());

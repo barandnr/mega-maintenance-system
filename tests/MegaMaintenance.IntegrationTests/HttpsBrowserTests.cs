@@ -27,6 +27,8 @@ public sealed class HttpsBrowserTests(IdentityDatabaseFixture database)
         var user = await SessionTestAccounts.CreateAsync(factory.Services);
         var repositoryRoot = Path.GetFullPath(typeof(HttpsBrowserTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .Single(attribute => attribute.Key == "RepositoryRoot").Value!);
+        var evidenceDirectory = Path.Combine(repositoryRoot, "artifacts", "auth-browser-results", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(evidenceDirectory);
         var start = new ProcessStartInfo("node")
         {
             WorkingDirectory = Path.Combine(repositoryRoot, "frontend"),
@@ -38,6 +40,7 @@ public sealed class HttpsBrowserTests(IdentityDatabaseFixture database)
         start.ArgumentList.Add("node_modules/@playwright/test/cli.js");
         start.ArgumentList.Add("test");
         start.ArgumentList.Add("--config=playwright.auth.config.ts");
+        start.Environment["MEGA_AUTH_TEST_EVIDENCE_DIRECTORY"] = evidenceDirectory;
         start.Environment["MEGA_AUTH_TEST_URL"] = address;
         start.Environment["MEGA_AUTH_TEST_USER"] = user.UserName;
         start.Environment["MEGA_AUTH_TEST_PASSWORD"] = SessionTestAccounts.Password;
@@ -48,8 +51,6 @@ public sealed class HttpsBrowserTests(IdentityDatabaseFixture database)
         try { await process.WaitForExitAsync(timeout.Token); }
         catch (OperationCanceledException) { process.Kill(entireProcessTree: true); throw; }
         var evidence = await output + await error;
-        var evidenceDirectory = Path.Combine(repositoryRoot, "artifacts", "auth-browser-results");
-        Directory.CreateDirectory(evidenceDirectory);
         await File.WriteAllTextAsync(Path.Combine(evidenceDirectory, "browser-output.txt"), evidence);
         Assert.True(process.ExitCode == 0, evidence);
         Assert.Contains("2 passed", evidence, StringComparison.Ordinal);

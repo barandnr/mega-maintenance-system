@@ -12,8 +12,10 @@ public sealed class InventoryReadAuditMigrationRegistrationTests
     {
         using var context = new MaintenanceDesignFactory().CreateDbContext([]);
         var migrations = context.GetService<IMigrationsAssembly>().Migrations.Keys.ToArray();
-        Assert.Equal("20261125123000_AddProtectedInventoryReadAudit", migrations[^1]);
-        Assert.Equal(AuthorizationLockMigrationTestStore.MigrationId, migrations[^2]);
+        var auditIndex = Array.IndexOf(migrations, InventoryReadAuditMigrationTestStore.MigrationId);
+        Assert.Equal(migrations.Length - 2, auditIndex);
+        Assert.Equal(EquipmentRegistrationCommandLedgerMigrationTests.MigrationId(context), migrations[^1]);
+        Assert.Equal(AuthorizationLockMigrationTestStore.MigrationId, migrations[auditIndex - 1]);
         Assert.False(context.Database.HasPendingModelChanges());
     }
 }
