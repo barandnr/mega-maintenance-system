@@ -1,17 +1,18 @@
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, signIn, test } from './session-fixture'
 
 const terminalPath = '/terminaller/term-ege'
 const islandListPath = terminalPath + '/dolum-adalari'
 const islandDetailPath = islandListPath + '/ege-ada-01'
 
-async function signIn(page: Page) {
+async function openDashboard(page: Page) {
   await page.goto('/giris')
-  await page.getByRole('button', { name: /Tek Tıkla Örnek Giriş/ }).click()
+  await signIn(page)
   await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeVisible()
 }
 
 test('follows the island route with keyboard focus, history, titles and preserved terminal filters', async ({ page, isMobile }) => {
-  await signIn(page)
+  await openDashboard(page)
   const filters = '?q=BATI&durum=planned-maintenance'
   await page.goto('/terminaller' + filters)
   await page.getByRole('link', { name: /Ege Dağıtım Terminali/ }).press('Enter')
@@ -65,7 +66,7 @@ test('follows the island route with keyboard focus, history, titles and preserve
 test('guards direct island URLs and rejects a real demo island under the wrong terminal', async ({ page }) => {
   await page.goto(islandDetailPath)
   await expect(page).toHaveURL('/giris')
-  await signIn(page)
+  await openDashboard(page)
 
   await page.goto(islandListPath)
   const records = page.getByRole('list', { name: 'Dolum adası kayıtları' }).getByRole('listitem')
@@ -84,7 +85,7 @@ test('guards direct island URLs and rejects a real demo island under the wrong t
 test('fits island navigation in both themes at the desktop breakpoint', async ({ page, isMobile }) => {
   await page.setViewportSize(isMobile ? { width: 393, height: 850 } : { width: 1024, height: 800 })
   await page.emulateMedia({ colorScheme: 'light' })
-  await signIn(page)
+  await openDashboard(page)
   await page.goto('/terminaller/term-anadolu/dolum-adalari/anadolu-ada-01')
   await expect(page.getByRole('heading', { name: 'Dolum Adası 1', level: 1 })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
@@ -102,7 +103,7 @@ test.describe('narrow touch island screens', () => {
     test(`fits the island list and detail in both themes at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 760 })
       await page.emulateMedia({ colorScheme: 'light' })
-      await signIn(page)
+      await openDashboard(page)
       await page.goto(islandListPath)
       const firstIsland = page.getByRole('link', { name: 'Dolum Adası 1', exact: true })
       await expect(firstIsland).toBeVisible()

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronRight, FlaskConical, Menu } from 'lucide-react'
-import { useDemoAuth } from '@/auth/demo-auth-context'
+import { ChevronRight, Menu, ShieldCheck } from 'lucide-react'
+import { useAuth } from '@/auth/auth-context'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -104,7 +104,7 @@ function WorkspaceBreadcrumbs() {
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { pathname } = useRouter()
-  const { session } = useDemoAuth()
+  const { session } = useAuth()
 
   return (
     <div className="min-h-dvh">
@@ -133,8 +133,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 items-center gap-3">
             {session ? (
               <span className="hidden min-w-0 max-w-48 items-center gap-1.5 rounded-full border bg-accent px-3 py-1 text-[11px] font-bold text-secondary-text md:inline-flex">
-                <FlaskConical size={12} className="shrink-0" aria-hidden="true" />
-                <span className="min-w-0 truncate">Demo Oturum · {session.displayName}</span>
+                <ShieldCheck size={12} className="shrink-0" aria-hidden="true" />
+                <span className="min-w-0 truncate">Pilot Oturumu · {session.userName}</span>
               </span>
             ) : null}
             <ThemeToggle />

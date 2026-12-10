@@ -13,7 +13,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { useDemoAuth } from '@/auth/demo-auth-context'
+import { useAuth } from '@/auth/auth-context'
 import { useHealth } from '@/health/use-health'
 import { RouteLink } from '@/router/RouteLink'
 import { ROUTES, terminalDetailPath } from '@/router/routes'
@@ -57,7 +57,7 @@ const kpiIcons = {
 } as const
 
 export function DashboardPage() {
-  const { session } = useDemoAuth()
+  const { session } = useAuth()
   const { status, checkedAt, refresh } = useHealth()
 
   const health = healthSummary[status]
@@ -73,8 +73,8 @@ export function DashboardPage() {
           </p>
           <h1 tabIndex={-1} className="text-[30px] leading-tight sm:text-[38px]">Ana Panel</h1>
           <p className="mt-2 max-w-[620px] text-sm leading-6 text-muted-foreground">
-            Hoş geldiniz, <strong className="text-heading [overflow-wrap:anywhere]">{session?.displayName}</strong> (
-            {session?.roleLabel}). Terminaller, dolum adaları ve bakım kayıtlarının prototip
+            Hoş geldiniz, <strong className="text-heading [overflow-wrap:anywhere]">{session?.userName}</strong>.
+            Terminaller, dolum adaları ve bakım kayıtlarının prototip
             özetini görüntülüyorsunuz.
           </p>
         </div>
@@ -96,9 +96,6 @@ export function DashboardPage() {
           <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
             Aşağıdaki terminal, dolum adası ve bakım rakamları sentetik örneklerdir. Backend iş
             yetkileri ve üretim veritabanı erişimi kapalı tutulmaya devam eder.
-          </p>
-          <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
-            Her iki profil de aynı sentetik verileri gösterir.
           </p>
         </div>
         <RouteLink

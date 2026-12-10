@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ArrowLeft, FileQuestion } from 'lucide-react'
-import { DemoAuthProvider } from '@/auth/DemoAuthProvider'
-import { useDemoAuth } from '@/auth/demo-auth-context'
+import { AuthProvider } from '@/auth/AuthProvider'
+import { useAuth } from '@/auth/auth-context'
 import { LoginPage } from '@/auth/LoginPage'
 import { Button } from '@/components/ui/button'
 import { DashboardPage } from '@/dashboard/DashboardPage'
@@ -27,15 +27,15 @@ import { TerminalListPage } from '@/terminals/TerminalListPage'
 
 function AppRoutes() {
   const { pathname, navigate } = useRouter()
-  const { session } = useDemoAuth()
+  const { session, checkingSession } = useAuth()
   const previousPath = useRef<string | null>(pathname)
-  const requiresDemoSession =
+  const requiresSession =
     pathname === ROUTES.dashboard ||
     pathname === ROUTES.systemHealth ||
     pathname === ROUTES.terminals ||
     isTerminalSubpath(pathname)
   let redirect: AppRoutePath | null = null
-  if (!session && requiresDemoSession) {
+  if (!checkingSession && !session && requiresSession) {
     redirect = ROUTES.login
   } else if (session && pathname === ROUTES.login) {
     redirect = ROUTES.dashboard
@@ -46,6 +46,7 @@ function AppRoutes() {
   }, [navigate, redirect])
 
   useEffect(() => {
+    if (checkingSession) return
     if (redirect) {
       previousPath.current = null
       return
@@ -55,8 +56,9 @@ function AppRoutes() {
 
     previousPath.current = pathname
     document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true })
-  }, [pathname, redirect])
+  }, [checkingSession, pathname, redirect])
 
+  if (checkingSession) return <p role="status" className="p-6">Oturum kontrol ediliyor…</p>
   if (redirect) return null
   if (pathname === ROUTES.login) return <LoginPage />
 
@@ -109,9 +111,9 @@ function TerminalSubpage({ pathname }: Readonly<{ pathname: TerminalSubpath }>) 
 export function App() {
   return (
     <RouterProvider>
-      <DemoAuthProvider>
+      <AuthProvider>
         <AppRoutes />
-      </DemoAuthProvider>
+      </AuthProvider>
     </RouterProvider>
   )
 }

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, signIn, test } from './session-fixture'
 
 const terminal = '/terminaller/term-ege'
 const island = terminal + '/dolum-adalari/ege-ada-01'
@@ -6,20 +7,14 @@ const terminalList = terminal + '/ekipmanlar'
 const islandList = island + '/ekipmanlar'
 const filters = '?q=BATI&durum=planned-maintenance'
 
-async function signIn(page: Page, displayName?: string) {
+async function openDashboard(page: Page, displayName?: string) {
   await page.goto('/giris')
-  if (displayName) {
-    await page.getByLabel('Kullanıcı adı (Örnek)').fill(displayName)
-    await page.getByLabel('Demo giriş kodu').fill('ornek-kod')
-    await page.getByRole('button', { name: 'Demo Oturumu ile Giriş Yap' }).click()
-  } else {
-    await page.getByRole('button', { name: /Tek Tıkla Örnek Giriş/ }).click()
-  }
+  await signIn(page, displayName)
   await expect(page.getByRole('heading', { name: 'Ana Panel', exact: true })).toBeVisible()
 }
 
 test('opens a terminal device with no known location and preserves terminal filters through history and back links', async ({ page, isMobile }) => {
-  await signIn(page)
+  await openDashboard(page)
   await page.goto(terminal + filters)
   const main = page.getByRole('main')
   await main.getByRole('link', { name: /Ekipmanlar/ }).press('Enter')
@@ -58,7 +53,7 @@ test('opens a terminal device with no known location and preserves terminal filt
 test('lists only the selected island equipment and rejects a device from another location', async ({ page, isMobile }) => {
   await page.goto(islandList + '/eq-023')
   await expect(page).toHaveURL('/giris')
-  await signIn(page)
+  await openDashboard(page)
   await page.goto(island + filters)
   const main = page.getByRole('main')
   await main.getByRole('link', { name: /Ekipmanlar/ }).press('Enter')
@@ -94,7 +89,7 @@ test('lists only the selected island equipment and rejects a device from another
 test('contains the expanded equipment breadcrumb at 1024px in both themes', async ({ page, isMobile }) => {
   await page.setViewportSize(isMobile ? { width: 393, height: 850 } : { width: 1024, height: 800 })
   await page.emulateMedia({ colorScheme: 'light' })
-  await signIn(page, 'W'.repeat(120))
+  await openDashboard(page, 'W'.repeat(120))
   await page.goto('/terminaller/term-anadolu/dolum-adalari/anadolu-ada-01/ekipmanlar/eq-055')
   await expect(page.getByRole('heading', { name: 'Örnek Ekipman 055', level: 1 })).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
@@ -119,7 +114,7 @@ test.describe('narrow equipment screens', () => {
     test(`fits terminal and island equipment lists and details at ${width}px in both themes`, async ({ page }) => {
       await page.setViewportSize({ width, height: 760 })
       await page.emulateMedia({ colorScheme: 'light' })
-      await signIn(page)
+      await openDashboard(page)
       const contentWidth = () => page.evaluate(() => document.documentElement.scrollWidth)
       for (const path of [terminalList, islandList]) {
         await page.goto(path)
