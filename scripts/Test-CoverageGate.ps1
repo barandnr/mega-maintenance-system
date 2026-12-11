@@ -11,7 +11,11 @@ $cases = @(
     @{ Name = 'ApplicationBelow81Fails'; Hits = 100; ApplicationHits = 80; Expected = 1 },
     @{ Name = 'ComplementaryReportsAreMerged'; Hits = 50; Complement = $true; Expected = 0 },
     @{ Name = 'DuplicateReportsDoNotInflateCoverage'; Hits = 80; Duplicate = $true; Expected = 1 },
-    @{ Name = 'DifferentSourceRootsAreMerged'; Hits = 50; Complement = $true; DifferentRoots = $true; Expected = 0 }
+    @{ Name = 'DifferentSourceRootsAreMerged'; Hits = 50; Complement = $true; DifferentRoots = $true; Expected = 0 },
+    @{ Name = 'VirtualGeneratedSourceIsIgnored'; Hits = 81; GeneratedSource = $true; SourceInSrc = $true; Expected = 0 },
+    @{ Name = 'EmittedGeneratedSourceIsIgnored'; Hits = 81; GeneratedSource = $true; EmitGenerated = $true; Expected = 0 },
+    @{ Name = 'MissingRealSourceFails'; Hits = 100; MissingSource = $true; Expected = 1; ErrorText = 'Coverage source cannot be resolved uniquely: src/MegaMaintenance.Api/Missing.g.cs' },
+    @{ Name = 'AmbiguousRealSourceFails'; Hits = 100; AmbiguousSource = $true; Expected = 1; ErrorText = 'Coverage source cannot be resolved uniquely: src/MegaMaintenance.Api/Example.cs' }
 )
 
 foreach ($case in $cases) {
@@ -32,6 +36,8 @@ foreach ($case in $cases) {
     for ($reportIndex = 0; $reportIndex -lt $reportCount; $reportIndex++) {
         $packages = @()
         $source = $root
+        $sourceInSrc = $case.SourceInSrc -or ($case.DifferentRoots -and $reportIndex -eq 1)
+        if ($sourceInSrc) { $source = Join-Path $root 'src' }
         foreach ($layer in @('Infrastructure', 'Api', 'Domain', 'Application')) {
             if ($layer -in @('Domain', 'Application') -and !$case.ContainsKey("${layer}Hits")) { continue }
             $hitCount = $case.Hits
@@ -42,17 +48,37 @@ foreach ($case in $cases) {
                 "<line number='$number' hits='$hit' />"
             }
             $filename = "src/MegaMaintenance.$layer/Example.cs"
-            if ($case.DifferentRoots -and $reportIndex -eq 1) {
-                $source = Join-Path $root 'src'
-                $filename = "MegaMaintenance.$layer/Example.cs"
+            if ($sourceInSrc) { $filename = "MegaMaintenance.$layer/Example.cs" }
+            $classes = "<class filename='$filename'><lines>$($lines -join '')</lines></class>"
+            if ($layer -eq 'Api' -and $case.GeneratedSource) {
+                $generated = 'MegaMaintenance.Api/obj/Release/net10.0/Microsoft.Extensions.Logging.Generators/Microsoft.Extensions.Logging.Generators.LoggerMessageGenerator/LoggerMessage.g.cs'
+                if ($case.EmitGenerated) { $generated = 'MegaMaintenance.Api/obj/Emitted.g.cs' }
+                if (!$sourceInSrc) { $generated = "src/$generated" }
+                if ($case.EmitGenerated) {
+                    $generatedFile = Join-Path $source $generated
+                    New-Item -ItemType Directory -Path (Split-Path -Parent $generatedFile) -Force | Out-Null
+                    Set-Content -LiteralPath $generatedFile -Value '// Synthetic generated coverage fixture'
+                }
+                $classes += "<class filename='$generated'><lines><line number='1' hits='0' /></lines></class>"
             }
-            $packages += "<package name='MegaMaintenance.$layer'><classes><class filename='$filename'><lines>$($lines -join '')</lines></class></classes></package>"
+            if ($layer -eq 'Api' -and $case.MissingSource) {
+                $classes += "<class filename='src/MegaMaintenance.Api/Missing.g.cs'><lines><line number='1' hits='1' /></lines></class>"
+            }
+            $packages += "<package name='MegaMaintenance.$layer'><classes>$classes</classes></package>"
         }
         if (!$case.NoReport) {
+            $sources = "<source>$source</source>"
+            if ($case.AmbiguousSource) {
+                $other = Join-Path $root 'other'
+                $otherApi = Join-Path $other 'src/MegaMaintenance.Api'
+                New-Item -ItemType Directory -Path $otherApi -Force | Out-Null
+                Set-Content -LiteralPath (Join-Path $otherApi 'Example.cs') -Value '// A second matching file'
+                $sources += "<source>$other</source>"
+            }
             $reportDirectory = Join-Path $results $reportIndex
             New-Item -ItemType Directory -Path $reportDirectory -Force | Out-Null
             Set-Content -LiteralPath (Join-Path $reportDirectory 'coverage.cobertura.xml') -Value (
-                "<coverage><sources><source>$source</source></sources><packages>$($packages -join '')</packages></coverage>")
+                "<coverage><sources>$sources</sources><packages>$($packages -join '')</packages></coverage>")
         }
     }
 
@@ -61,7 +87,8 @@ foreach ($case in $cases) {
     $output = & $shell -NoProfile -ExecutionPolicy Bypass -File $checker -ResultsDirectory $results -SourceRoot $root 2>&1
     $actual = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
-    if (($actual -eq 0) -ne ($case.Expected -eq 0)) {
+    if ((($actual -eq 0) -ne ($case.Expected -eq 0)) -or
+        ($case.ErrorText -and ($output -join ' ') -notlike "*$($case.ErrorText)*")) {
         throw "Coverage gate regression $($case.Name). Exit $actual. $output"
     }
     Write-Output "PASS $($case.Name) (exit $actual)"
