@@ -2,6 +2,7 @@ using System.Data;
 using System.Net;
 using MegaMaintenance.Api.Authentication;
 using Npgsql;
+using NpgsqlTypes;
 
 namespace MegaMaintenance.Api.Terminals;
 
@@ -27,10 +28,15 @@ internal static partial class PilotTerminalEndpoints
         app.MapGet("/api/terminals", (HttpContext context, CancellationToken cancellationToken) =>
             ReadAsync(context, settings.ConnectionString, app.Logger, cancellationToken))
             .RequireAuthorization("SessionOnly");
+        var islands = app.MapGroup("/api/terminals/{terminalId:guid}/filling-islands").RequireAuthorization("SessionOnly");
+        islands.MapGet("", (Guid terminalId, HttpContext context, CancellationToken cancellationToken) =>
+            ReadAsync(context, settings.ConnectionString, app.Logger, cancellationToken, terminalId));
+        islands.MapGet("/{islandId:guid}", (Guid terminalId, Guid islandId, HttpContext context, CancellationToken cancellationToken) =>
+            ReadAsync(context, settings.ConnectionString, app.Logger, cancellationToken, terminalId, islandId));
     }
 
     private static async Task<IResult> ReadAsync(HttpContext context, string connectionString, ILogger logger,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Guid? terminalId = null, Guid? islandId = null)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (context.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address))
@@ -48,10 +54,22 @@ internal static partial class PilotTerminalEndpoints
                 connection, transaction);
             await limits.ExecuteNonQueryAsync(cancellationToken);
 
-            await using var query = new NpgsqlCommand("SELECT mvp_terminal_read.list_terminals($1, $2)::text", connection, transaction);
+            var sql = terminalId.HasValue
+                ? "SELECT mvp_terminal_read.read_filling_islands($1, $2, $3, $4)::text"
+                : "SELECT mvp_terminal_read.list_terminals($1, $2)::text";
+            await using var query = new NpgsqlCommand(sql, connection, transaction);
             query.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = actor.AccountId });
             query.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = actor.SessionId });
-            if (await query.ExecuteScalarAsync(cancellationToken) is not string payload)
+            if (terminalId.HasValue)
+            {
+                query.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = terminalId.Value });
+                query.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = (object?)islandId ?? DBNull.Value });
+            }
+
+            var response = await query.ExecuteScalarAsync(cancellationToken);
+            if (terminalId.HasValue && response is DBNull)
+                return Results.NotFound();
+            if (response is not string payload)
                 return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
             await using var evidence = new NpgsqlCommand("SET CONSTRAINTS ALL IMMEDIATE", connection, transaction);

@@ -13,14 +13,17 @@ import { RouterProvider } from '@/router/RouterProvider'
 import { useRouter } from '@/router/router-context'
 import {
   getRouteTitle,
+  fillingIslandListPath,
   isTerminalSubpath,
+  resolvePilotFillingIslandRoute,
   resolveTerminalSubroute,
   ROUTES,
   type AppRoutePath,
   type TerminalSubpath,
 } from '@/router/routes'
-import { FillingIslandDetailPage } from '@/terminals/FillingIslandDetailPage'
-import { FillingIslandListPage } from '@/terminals/FillingIslandListPage'
+import { UnavailableFillingIslandPage } from '@/terminals/FillingIslandDetailPage'
+import { PilotFillingIslandPage } from '@/terminals/PilotFillingIslandPage'
+import { readTerminalFilters, terminalListHref, terminalPathWithFilters } from '@/terminals/terminal-filters'
 import { EquipmentDetailPage } from '@/terminals/EquipmentDetailPage'
 import { EquipmentListPage } from '@/terminals/EquipmentListPage'
 import { PilotTerminalDetailPage, TerminalDetailPage } from '@/terminals/TerminalDetailPage'
@@ -32,6 +35,8 @@ function AppRoutes() {
   const previousPath = useRef<string | null>(pathname)
   const terminalSegment = isTerminalSubpath(pathname) ? pathname.slice(ROUTES.terminals.length + 1) : ''
   const pilotTerminalId = isTerminalId(terminalSegment) ? terminalSegment.toLowerCase() : null
+  const pilotIslandRoute = resolvePilotFillingIslandRoute(pathname)
+  const isPilotIsland = pilotIslandRoute !== null
   const requiresSession =
     pathname === ROUTES.dashboard ||
     pathname === ROUTES.systemHealth ||
@@ -54,19 +59,20 @@ function AppRoutes() {
       previousPath.current = null
       return
     }
-    if (!pilotTerminalId) {
+    if (!pilotTerminalId && !isPilotIsland) {
       document.title = `${getRouteTitle(pathname, { includeTerminal: true })} | MEGA Maintenance System`
     }
     if (previousPath.current === pathname) return
 
     previousPath.current = pathname
     document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true })
-  }, [checkingSession, pathname, pilotTerminalId, redirect])
+  }, [checkingSession, isPilotIsland, pathname, pilotTerminalId, redirect])
 
   if (checkingSession) return <p role="status" className="p-6">Oturum kontrol ediliyor…</p>
   if (redirect) return null
   if (pathname === ROUTES.login) return <LoginPage />
   if (pilotTerminalId) return <PilotTerminalDetailPage key={pilotTerminalId} id={pilotTerminalId} />
+  if (pilotIslandRoute) return <PilotFillingIslandPage key={pathname} {...pilotIslandRoute} />
 
   return (
     <AppLayout pilotPageTitle={pathname === ROUTES.terminals ? 'Terminaller' : undefined}>
@@ -99,14 +105,18 @@ function WorkspacePage({ pathname, signedIn }: Readonly<{ pathname: string; sign
 }
 
 function TerminalSubpage({ pathname }: Readonly<{ pathname: TerminalSubpath }>) {
+  const { search } = useRouter()
   const route = resolveTerminalSubroute(pathname)
   switch (route.kind) {
     case 'terminal':
       return <TerminalDetailPage terminal={route.terminal} />
     case 'islands':
-      return <FillingIslandListPage terminal={route.terminal} />
+      return <UnavailableFillingIslandPage href={terminalListHref(search)} label="Terminallere dön" />
     case 'island':
-      return <FillingIslandDetailPage terminal={route.terminal} island={route.island} />
+      return <UnavailableFillingIslandPage
+        href={terminalPathWithFilters(fillingIslandListPath(route.terminal.id), readTerminalFilters(search))}
+        label="Dolum adalarına dön"
+      />
     case 'equipment-list':
       return <EquipmentListPage terminal={route.terminal} island={route.island} />
     case 'equipment-detail':

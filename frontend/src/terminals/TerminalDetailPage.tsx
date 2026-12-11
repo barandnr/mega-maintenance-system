@@ -41,7 +41,8 @@ function InventorySummary({ label, count, icon: Icon }: Readonly<{ label: string
 
 export function PilotTerminalDetailPage({ id }: Readonly<{ id: string }>) {
   const { state, retry } = usePilotTerminals()
-  const terminal = state.kind === 'ready' ? state.terminals.find((candidate) => candidate.id.toLowerCase() === id) : undefined
+  const terminal = state.kind === 'ready' ? state.data.find((candidate) => candidate.id.toLowerCase() === id) : undefined
+  const { search } = useRouter()
   const title = terminal?.displayName ?? (state.kind === 'ready' ? 'Terminal bulunamadı' : 'Terminal ayrıntıları')
 
   useEffect(() => {
@@ -68,6 +69,16 @@ export function PilotTerminalDetailPage({ id }: Readonly<{ id: string }>) {
           </dl>
         )}
       </header>
+      {terminal && (
+        <RouteLink
+          href={terminalPathWithFilters(fillingIslandListPath(terminal.id), readTerminalFilters(search))}
+          className="surface mb-5 flex max-w-md items-center gap-3 p-5 transition-colors hover:border-brand/60 hover:underline"
+        >
+          <Layers size={18} className="text-brand" aria-hidden="true" />
+          <span className="flex-1 font-semibold">Dolum Adaları</span>
+          <ArrowRight size={16} className="text-secondary-text" aria-hidden="true" />
+        </RouteLink>
+      )}
       <BackToTerminals />
     </AppLayout>
   )

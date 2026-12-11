@@ -31,3 +31,16 @@ export function terminalPathWithFilters(path: TerminalRoutePath, { query, status
 export function terminalListHref(search: string): AppRouteHref {
   return terminalPathWithFilters(ROUTES.terminals, readTerminalFilters(search))
 }
+
+export function readIslandQuery(search: string): string {
+  return new URLSearchParams(search).get('ada') ?? ''
+}
+
+export function islandPathWithFilters(path: TerminalRoutePath, search: string, query = readIslandQuery(search)): AppRouteHref {
+  const { query: terminalQuery, status } = readTerminalFilters(search)
+  const params = new URLSearchParams()
+  if (terminalQuery) params.set('q', terminalQuery)
+  if (status) params.set('durum', status)
+  if (query) params.set('ada', query)
+  return params.size ? `${path}?${params}` : path
+}

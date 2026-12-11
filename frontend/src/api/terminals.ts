@@ -7,7 +7,7 @@ export function isTerminalId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 }
 
-function isPilotTerminal(value: unknown): value is PilotTerminal {
+export function isPilotTerminal(value: unknown): value is PilotTerminal {
   return typeof value === 'object' && value !== null && 'id' in value && isTerminalId(value.id) &&
     'displayName' in value && typeof value.displayName === 'string' && value.displayName.trim() !== ''
 }

@@ -1,3 +1,4 @@
+import { isTerminalId } from '@/api/terminals'
 import {
   DEMO_TERMINALS,
   type DemoFillingIsland,
@@ -64,6 +65,14 @@ export function isTerminalSubpath(pathname: string): pathname is TerminalSubpath
   return pathname.startsWith(terminalPrefix)
 }
 
+export function resolvePilotFillingIslandRoute(pathname: string) {
+  if (!isTerminalSubpath(pathname)) return null
+  const [terminalId, section, islandId, ...extra] = pathname.slice(terminalPrefix.length).split('/')
+  if (!isTerminalId(terminalId) || section !== fillingIslandSegment || extra.length ||
+      (islandId !== undefined && !isTerminalId(islandId))) return null
+  return { terminalId: terminalId.toLowerCase(), islandId: islandId?.toLowerCase() }
+}
+
 export function resolveTerminalSubroute(pathname: TerminalSubpath): TerminalSubroute {
   const segments = pathname.slice(terminalPrefix.length).split('/')
   const [terminalId, section, id, subsection, equipmentId] = segments
@@ -105,10 +114,8 @@ function getTerminalSubrouteTitle(route: TerminalSubroute, includeTerminal: bool
     case 'terminal':
       return route.terminal?.name ?? 'Terminal bulunamadı'
     case 'islands':
-      return includeTerminal ? `Dolum Adaları · ${route.terminal.name}` : 'Dolum Adaları'
     case 'island':
-      if (!route.island) return 'Dolum adası bulunamadı'
-      return includeTerminal ? `${route.island.name} · ${route.terminal.name}` : route.island.name
+      return 'Dolum adası bulunamadı'
     case 'equipment-list':
       return equipmentTitle('Ekipmanlar', route, includeTerminal)
     case 'equipment-detail':
