@@ -4,6 +4,7 @@ import { expect, signIn, test } from './session-fixture'
 const terminalPath = '/terminaller/term-ege'
 const islandListPath = terminalPath + '/dolum-adalari'
 const islandDetailPath = islandListPath + '/ege-ada-01'
+const terminalRecord = { id: '7f77bea1-47c0-4991-8b89-b4d6b6b8da68', displayName: 'Ege Dağıtım Terminali' }
 
 async function openDashboard(page: Page) {
   await page.goto('/giris')
@@ -12,12 +13,14 @@ async function openDashboard(page: Page) {
 }
 
 test('follows the island route with keyboard focus, history, titles and preserved terminal filters', async ({ page, isMobile }) => {
+  await page.route('**/api/terminals', (route) => route.fulfill({ json: [terminalRecord] }))
   await openDashboard(page)
-  const filters = '?q=BATI&durum=planned-maintenance'
-  await page.goto('/terminaller' + filters)
-  await page.getByRole('link', { name: /Ege Dağıtım Terminali/ }).press('Enter')
-  await expect(page).toHaveURL(terminalPath + filters)
+  const filters = '?q=Ege&durum=unknown'
+  // Island routes still use demo IDs. Enter that flow through its existing return link.
+  await page.goto(islandListPath + filters)
   const main = page.getByRole('main')
+  await main.getByRole('link', { name: 'Terminal detayına dön', exact: true }).press('Enter')
+  await expect(page).toHaveURL(terminalPath + filters)
   const terminalHeading = main.getByRole('heading', { name: /Ege Dağıtım Terminali/, level: 1 })
   await expect(terminalHeading).toBeFocused()
   await main.getByRole('link', { name: /Dolum Adaları/ }).press('Enter')
@@ -59,8 +62,10 @@ test('follows the island route with keyboard focus, history, titles and preserve
     await breadcrumb.getByRole('link', { name: 'Terminaller', exact: true }).press('Enter')
   }
   await expect(page).toHaveURL('/terminaller' + filters)
-  await expect(main.getByRole('searchbox', { name: 'Terminal ara' })).toHaveValue('BATI')
-  await expect(main.getByRole('combobox', { name: 'Durum' })).toHaveValue('planned-maintenance')
+  await expect(main.getByRole('searchbox', { name: 'Terminal ara' })).toHaveValue('Ege')
+  await expect(main.getByRole('combobox', { name: 'Durum' })).toHaveValue('unknown')
+  await expect(main.getByRole('link', { name: terminalRecord.displayName, exact: true }))
+    .toHaveAttribute('href', `/terminaller/${terminalRecord.id}${filters}`)
 })
 
 test('guards direct island URLs and rejects a real demo island under the wrong terminal', async ({ page }) => {

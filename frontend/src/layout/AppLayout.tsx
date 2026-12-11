@@ -48,7 +48,7 @@ function MobileNavigation() {
   )
 }
 
-function WorkspaceBreadcrumbs() {
+function WorkspaceBreadcrumbs({ pilotPageTitle }: { pilotPageTitle?: string }) {
   const { pathname, search } = useRouter()
   const ancestors: { label: string; href: AppRouteHref }[] = []
 
@@ -95,14 +95,14 @@ function WorkspaceBreadcrumbs() {
         ))}
         <li className="flex min-w-0 max-w-full items-center gap-3">
           <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span aria-current="page" className="truncate font-bold text-heading">{getRouteTitle(pathname)}</span>
+          <span aria-current="page" className="truncate font-bold text-heading">{pilotPageTitle ?? getRouteTitle(pathname)}</span>
         </li>
       </ol>
     </nav>
   )
 }
 
-export function AppLayout({ children }: { children: ReactNode }) {
+export function AppLayout({ children, pilotPageTitle }: { children: ReactNode; pilotPageTitle?: string }) {
   const { pathname } = useRouter()
   const { session } = useAuth()
 
@@ -128,7 +128,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="lg:hidden">
               <Brand compact href={ROUTES.dashboard} />
             </div>
-            <WorkspaceBreadcrumbs />
+            <WorkspaceBreadcrumbs pilotPageTitle={pilotPageTitle} />
           </div>
           <div className="flex min-w-0 items-center gap-3">
             {session ? (
@@ -150,7 +150,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </main>
         <footer className="mx-5 flex flex-wrap items-center justify-between gap-2 border-t py-5 text-[11px] text-muted-foreground sm:mx-8 lg:mx-10">
           <span>MEGA Maintenance System</span>
-          <span>Prototip önizleme arayüzü — Demo Modu</span>
+          <span>{pilotPageTitle ? 'Yerel pilot' : 'Prototip önizleme arayüzü — Demo Modu'}</span>
         </footer>
       </div>
     </div>

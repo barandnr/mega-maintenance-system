@@ -1,5 +1,6 @@
 using MegaMaintenance.Api.Authentication;
 using MegaMaintenance.Api.Authorization;
+using MegaMaintenance.Api.Terminals;
 using MegaMaintenance.Application.Records;
 using MegaMaintenance.Infrastructure.Health;
 using MegaMaintenance.Infrastructure.Identity;
@@ -43,6 +44,7 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.MapAuthenticationEndpoints();
+app.MapPilotTerminalList();
 
 app.MapHealthChecks("/api/health", new HealthCheckOptions
 {

@@ -16,7 +16,10 @@ async function renderApp() {
 }
 
 const healthFetch = vi.fn<typeof fetch>()
+const terminalFetch = vi.fn<typeof fetch>()
 const sessionId = '00000000-0000-4000-8000-000000000001'
+const terminalA = { id: 'df77bea1-47c0-4991-8b89-b4d6b6b8da68', displayName: 'Pilot Terminal A' }
+const terminalB = 'ea8b28b8-880e-4ce1-ab59-99e2ee7ec74f'
 let signedInUser: string | null
 
 function seedSession(userName = 'Pilot Kullanıcı') {
@@ -30,6 +33,7 @@ function healthyResponse() {
 beforeEach(() => {
   signedInUser = null
   healthFetch.mockReset().mockImplementation(async () => healthyResponse())
+  terminalFetch.mockReset().mockImplementation(async () => Response.json([terminalA]))
   vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
     switch (url) {
       case '/api/auth/session':
@@ -47,6 +51,8 @@ beforeEach(() => {
       case '/api/auth/logout':
         signedInUser = null
         return new Response(null, { status: 204 })
+      case '/api/terminals':
+        return terminalFetch(url, options)
       default:
         return healthFetch(url, options)
     }
@@ -340,33 +346,31 @@ it.each([
   expect(healthFetch).not.toHaveBeenCalled()
 })
 
-it('combines Turkish terminal or region search with status and can clear an empty result', async () => {
+it('loads only API terminals and combines name search with the status filter', async () => {
   seedSession()
   window.history.replaceState(null, '', '/terminaller')
   const user = userEvent.setup()
   await renderApp()
 
   expect(screen.getByRole('heading', { name: 'Terminaller', level: 1 })).toBeInTheDocument()
-  expect(screen.getByRole('status')).toHaveTextContent('4 terminal')
+  expect(screen.getByRole('status')).toHaveTextContent('1 terminal')
+  expect(terminalFetch).toHaveBeenCalledWith('/api/terminals', expect.objectContaining({ cache: 'no-store' }))
   const query = screen.getByRole('searchbox', { name: 'Terminal ara' })
   const status = screen.getByRole('combobox', { name: 'Durum' })
-  await user.type(query, '  İÇ ANADOLU  ')
+  await user.type(query, '  PİLOT TERMİNAL A  ')
+  await user.selectOptions(status, 'unknown')
   expect(screen.getByRole('status')).toHaveTextContent('1 terminal')
-  expect(screen.getByRole('link', { name: /İç Anadolu Depolama Terminali/ })).toBeInTheDocument()
-  await user.clear(query)
-  await user.type(query, 'BATI')
-  expect(screen.getByRole('status')).toHaveTextContent('2 terminal')
-  await user.selectOptions(status, within(status).getByRole('option', { name: 'Planlı Bakım' }))
-  expect(screen.getByRole('status')).toHaveTextContent('1 terminal')
-  expect(screen.getByRole('link', { name: /Ege Dağıtım Terminali/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Pilot Terminal A' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Pilot Terminal B' })).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /Marmara Dolum Terminali/ })).not.toBeInTheDocument()
-  await user.selectOptions(status, within(status).getByRole('option', { name: 'Servis Kaydı Açık' }))
+  await user.selectOptions(status, 'planned-maintenance')
   expect(screen.getByText('Filtrelere uyan terminal bulunamadı.')).toBeInTheDocument()
   screen.getByRole('button', { name: 'Filtreleri temizle' }).focus()
   await user.keyboard('{Enter}')
   expect(query).toHaveValue('')
   expect(query).toHaveFocus()
-  expect(screen.getByRole('status')).toHaveTextContent('4 terminal')
+  expect(screen.getByRole('status')).toHaveTextContent('1 terminal')
+  expect(terminalFetch).toHaveBeenCalledTimes(1)
   expect(healthFetch).not.toHaveBeenCalled()
 })
 
@@ -390,24 +394,65 @@ it.each([
 
 it('reads URL filters, ignores unknown statuses, and removes filters when cleared', async () => {
   seedSession()
-  window.history.replaceState(null, '', '/terminaller?q=%C4%B0%C3%87+ANADOLU&durum=bilinmeyen')
+  window.history.replaceState(null, '', '/terminaller?q=P%C4%B0LOT+TERM%C4%B0NAL+A&durum=bilinmeyen')
   const user = userEvent.setup()
   await renderApp()
 
   const query = screen.getByRole('searchbox', { name: 'Terminal ara' })
-  expect(query).toHaveValue('İÇ ANADOLU')
+  expect(query).toHaveValue('PİLOT TERMİNAL A')
   expect(screen.getByRole('combobox', { name: 'Durum' })).toHaveValue('')
   const result = screen.getByRole('status')
   expect(result).toBeInstanceOf(HTMLOutputElement)
   expect(result).toHaveTextContent('1 terminal')
-  expect(screen.getByRole('link', { name: /İç Anadolu Depolama Terminali/ })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Pilot Terminal A' })).toHaveAttribute(
     'href',
-    '/terminaller/term-anadolu?q=%C4%B0%C3%87+ANADOLU',
+    `/terminaller/${terminalA.id}?q=P%C4%B0LOT+TERM%C4%B0NAL+A`,
   )
   await user.click(screen.getByRole('button', { name: 'Filtreleri temizle' }))
   expect(window.location.search).toBe('')
   expect(query).toHaveFocus()
-  expect(screen.getByRole('status')).toHaveTextContent('4 terminal')
+  expect(screen.getByRole('status')).toHaveTextContent('1 terminal')
+})
+
+it('announces loading, handles an API failure and retries into an empty authorized list', async () => {
+  seedSession()
+  window.history.replaceState(null, '', '/terminaller')
+  let finish!: (response: Response) => void
+  terminalFetch.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve }))
+  terminalFetch.mockImplementationOnce(async () => Response.json([]))
+
+  await renderApp()
+  expect(screen.getByRole('status')).toHaveTextContent('Terminaller yükleniyor')
+  await act(async () => finish(new Response(null, { status: 503 })))
+  expect(screen.getByRole('alert')).toHaveTextContent('Terminaller yüklenemedi.')
+  expect(screen.queryByText(/Marmara Dolum Terminali/)).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Yeniden dene' }))
+  expect(await screen.findByText('Görüntüleyebileceğiniz terminal bulunamadı.')).toBeInTheDocument()
+})
+
+it('opens a real terminal detail and resolves it again after a direct visit', async () => {
+  seedSession()
+  window.history.replaceState(null, '', '/terminaller?q=Pilot')
+  const view = await renderApp()
+  await userEvent.click(screen.getByRole('link', { name: 'Pilot Terminal A' }))
+  expect(window.location.pathname).toBe(`/terminaller/${terminalA.id}`)
+  expect(await screen.findByRole('heading', { name: 'Pilot Terminal A', level: 1 })).toHaveFocus()
+  expect(document.title).toBe('Pilot Terminal A | MEGA Maintenance System')
+  expect(screen.getByRole('link', { name: 'Terminallere dön' })).toHaveAttribute('href', '/terminaller?q=Pilot')
+  view.unmount()
+  await renderApp()
+  expect(await screen.findByRole('heading', { name: 'Pilot Terminal A', level: 1 })).toBeInTheDocument()
+})
+
+it('uses the same missing state for an inaccessible and a nonexistent real terminal', async () => {
+  seedSession()
+  for (const id of [terminalB, 'ee8b28b8-880e-4ce1-ab59-99e2ee7ec74f']) {
+    window.history.replaceState(null, '', `/terminaller/${id}`)
+    const view = await renderApp()
+    expect(await screen.findByRole('heading', { name: 'Terminal bulunamadı', level: 1 })).toBeInTheDocument()
+    expect(screen.queryByText('Pilot Terminal B')).not.toBeInTheDocument()
+    view.unmount()
+  }
 })
 
 it.each(['/terminaller/bilinmeyen', '/terminaller/%ZZ', '/terminaller/term-marmara/fazla'])(
