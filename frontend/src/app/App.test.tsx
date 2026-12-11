@@ -17,9 +17,12 @@ async function renderApp() {
 
 const healthFetch = vi.fn<typeof fetch>()
 const terminalFetch = vi.fn<typeof fetch>()
+const islandFetch = vi.fn<typeof fetch>()
 const sessionId = '00000000-0000-4000-8000-000000000001'
 const terminalA = { id: 'df77bea1-47c0-4991-8b89-b4d6b6b8da68', displayName: 'Pilot Terminal A' }
 const terminalB = 'ea8b28b8-880e-4ce1-ab59-99e2ee7ec74f'
+const islandA = { id: 'f4110000-0000-4000-8000-000000000a01', displayName: 'Pilot A Dolum Adası 1' }
+const islandA2 = { id: 'f4110000-0000-4000-8000-000000000a02', displayName: 'Pilot A Dolum Adası 2' }
 let signedInUser: string | null
 
 function seedSession(userName = 'Pilot Kullanıcı') {
@@ -34,6 +37,13 @@ beforeEach(() => {
   signedInUser = null
   healthFetch.mockReset().mockImplementation(async () => healthyResponse())
   terminalFetch.mockReset().mockImplementation(async () => Response.json([terminalA]))
+  islandFetch.mockReset().mockImplementation(async (request) => {
+    const list = '/api/terminals/' + terminalA.id + '/filling-islands'
+    const path = String(request)
+    if (path === list) return Response.json({ terminal: terminalA, islands: [islandA, islandA2] })
+    const island = [islandA, islandA2].find(({ id }) => path === list + '/' + id)
+    return island ? Response.json({ terminal: terminalA, islands: [island] }) : new Response(null, { status: 404 })
+  })
   vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
     switch (url) {
       case '/api/auth/session':
@@ -54,6 +64,7 @@ beforeEach(() => {
       case '/api/terminals':
         return terminalFetch(url, options)
       default:
+        if (url.startsWith('/api/terminals/') && url.includes('/filling-islands')) return islandFetch(url, options)
         return healthFetch(url, options)
     }
   }))
@@ -209,33 +220,30 @@ it('keeps the existing dashboard totals and opens details from a terminal record
   expect(screen.getByText('22', { exact: true })).toBeInTheDocument()
 })
 
-it.each([
-  ['term-marmara', 'Marmara Dolum Terminali (Örnek)', 6, 'marmara-ada-01'],
-  ['term-ege', 'Ege Dağıtım Terminali (Örnek)', 5, 'ege-ada-01'],
-  ['term-karadeniz', 'Karadeniz Kıyı Terminali (Örnek)', 4, 'karadeniz-ada-01'],
-  ['term-anadolu', 'İç Anadolu Depolama Terminali (Örnek)', 3, 'anadolu-ada-01'],
-] as const)('shows only the %s island records from the terminal summary', async (id, name, count, islandId) => {
+it('lists permitted islands and preserves the name search through detail and return', async () => {
   seedSession()
-  window.history.replaceState(null, '', `/terminaller/${id}`)
+  const root = '/terminaller/' + terminalA.id
+  const list = root + '/dolum-adalari'
   const user = userEvent.setup()
+  window.history.replaceState(null, '', root + '?q=Pilot&durum=unknown')
   await renderApp()
 
-  const main = within(screen.getByRole('main'))
-  expect(main.getByRole('heading', { name, level: 1 })).toBeInTheDocument()
-  const summary = main.getByRole('link', { name: /Dolum Adaları/ })
-  expect(within(summary).getByText(String(count), { exact: true })).toBeInTheDocument()
-  await user.click(summary)
-  expect(window.location.pathname).toBe(`/terminaller/${id}/dolum-adalari`)
-  expect(main.getByRole('heading', { name: 'Dolum Adaları', level: 1 })).toHaveFocus()
-  expect(document.title).toBe(`Dolum Adaları · ${name} | MEGA Maintenance System`)
-  expect(main.getByText(name, { exact: true })).toBeInTheDocument()
-  const list = within(main.getByRole('list', { name: 'Dolum adası kayıtları' }))
-  expect(list.getAllByRole('listitem')).toHaveLength(count)
-  await user.click(list.getByRole('link', { name: 'Dolum Adası 1' }))
-  expect(window.location.pathname).toBe(`/terminaller/${id}/dolum-adalari/${islandId}`)
-  expect(main.getByRole('heading', { name: 'Dolum Adası 1', level: 1 })).toHaveFocus()
-  expect(document.title).toBe(`Dolum Adası 1 · ${name} | MEGA Maintenance System`)
-  expect(healthFetch).not.toHaveBeenCalled()
+  await user.click(await screen.findByRole('link', { name: /^Dolum Adaları$/ }))
+  expect(await screen.findByRole('heading', { name: 'Dolum Adaları', level: 1 })).toHaveFocus()
+  const records = await screen.findByRole('list', { name: 'Dolum adası kayıtları' })
+  expect(within(records).getAllByRole('listitem')).toHaveLength(2)
+  const query = screen.getByRole('searchbox', { name: 'Dolum adası ara' })
+  await user.type(query, '2')
+  expect(screen.getByRole('status')).toHaveTextContent('1 dolum adası')
+  expect(screen.queryByRole('link', { name: islandA.displayName })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('link', { name: islandA2.displayName }))
+  expect(window.location.pathname).toBe(list + '/' + islandA2.id)
+  expect(window.location.search).toBe('?q=Pilot&durum=unknown&ada=2')
+  expect(await screen.findByRole('heading', { name: islandA2.displayName, level: 1 })).toHaveFocus()
+  expect(within(screen.getByRole('main')).getByText(terminalA.displayName)).toBeInTheDocument()
+  await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Dolum adalarına dön' }))
+  expect(await screen.findByRole('searchbox', { name: 'Dolum adası ara' })).toHaveValue('2')
+  expect(window.location.search).toBe('?q=Pilot&durum=unknown&ada=2')
 })
 
 it.each([
@@ -255,16 +263,30 @@ it.each([
   expect(healthFetch).not.toHaveBeenCalled()
 })
 
-it.each(['pilot-user-a', 'pilot-user-b'] as const)('shows the same island detail to %s', async (profile) => {
-  seedSession(profile)
-  window.history.replaceState(null, '', '/terminaller/term-ege/dolum-adalari/ege-ada-01')
-  await renderApp()
+it('uses the same missing screen for the wrong terminal and a nonexistent island', async () => {
+  seedSession()
+  for (const path of [
+    '/terminaller/' + terminalB + '/dolum-adalari/' + islandA.id,
+    '/terminaller/' + terminalA.id + '/dolum-adalari/f4110000-0000-4000-8000-000000000fff',
+  ]) {
+    window.history.replaceState(null, '', path)
+    const view = await renderApp()
+    expect(await screen.findByRole('heading', { name: 'Dolum adası bulunamadı', level: 1 })).toBeInTheDocument()
+    expect(screen.queryByText(islandA.displayName)).not.toBeInTheDocument()
+    view.unmount()
+  }
+})
 
+it('shows an island API error and retries without demo data', async () => {
+  seedSession()
+  islandFetch.mockResolvedValueOnce(new Response(null, { status: 503 }))
+  window.history.replaceState(null, '', '/terminaller/' + terminalA.id + '/dolum-adalari')
+  await renderApp()
   const main = within(screen.getByRole('main'))
-  expect(main.getByRole('heading', { name: 'Dolum Adası 1', level: 1 })).toBeInTheDocument()
-  expect(main.getByText('Ege Dağıtım Terminali (Örnek)', { exact: true })).toBeInTheDocument()
-  expect(document.title).toBe('Dolum Adası 1 · Ege Dağıtım Terminali (Örnek) | MEGA Maintenance System')
-  expect(healthFetch).not.toHaveBeenCalled()
+  expect(await main.findByRole('alert')).toHaveTextContent('Dolum adaları yüklenemedi.')
+  expect(main.queryByRole('list', { name: 'Dolum adası kayıtları' })).not.toBeInTheDocument()
+  await userEvent.click(main.getByRole('button', { name: 'Yeniden dene' }))
+  expect(await main.findByRole('link', { name: islandA.displayName })).toBeVisible()
 })
 
 it.each([

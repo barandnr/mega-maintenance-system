@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { readTerminals, type PilotTerminal } from '@/api/terminals'
 
-type TerminalState =
+type PilotResourceState<T> =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'ready'; terminals: readonly PilotTerminal[] }
+  | { kind: 'ready'; data: T }
 
-export function usePilotTerminals() {
-  const [state, setState] = useState<TerminalState>({ kind: 'loading' })
+export function usePilotResource<T>(read: (signal: AbortSignal) => Promise<T>) {
+  const [state, setState] = useState<PilotResourceState<T>>({ kind: 'loading' })
   const [request, setRequest] = useState(0)
 
   useEffect(() => {
@@ -17,9 +17,9 @@ export function usePilotTerminals() {
       setState({ kind: 'error' })
     }, 10_000)
 
-    void readTerminals(controller.signal)
-      .then((terminals) => {
-        if (!controller.signal.aborted) setState({ kind: 'ready', terminals })
+    void read(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setState({ kind: 'ready', data })
       })
       .catch(() => {
         if (!controller.signal.aborted) setState({ kind: 'error' })
@@ -30,7 +30,7 @@ export function usePilotTerminals() {
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [request])
+  }, [read, request])
 
   function retry() {
     setState({ kind: 'loading' })
@@ -38,4 +38,8 @@ export function usePilotTerminals() {
   }
 
   return { state, retry }
+}
+
+export function usePilotTerminals() {
+  return usePilotResource<readonly PilotTerminal[]>(readTerminals)
 }

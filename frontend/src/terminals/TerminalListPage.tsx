@@ -21,7 +21,7 @@ export function TerminalListPage() {
   const searchInput = useRef<HTMLInputElement>(null)
   const normalizedQuery = normalizeSearch(query.trim())
   const terminals = state.kind === 'ready' && (!status || status === 'unknown')
-    ? state.terminals.filter(({ displayName }) => normalizeSearch(displayName).includes(normalizedQuery))
+    ? state.data.filter(({ displayName }) => normalizeSearch(displayName).includes(normalizedQuery))
     : []
 
   function clearFilters() {
@@ -104,7 +104,7 @@ export function TerminalListPage() {
           {terminals.length === 0 ? (
             <div className="surface p-5">
               <p className="font-semibold text-heading">
-                {state.terminals.length === 0 ? 'Görüntüleyebileceğiniz terminal bulunamadı.' : 'Filtrelere uyan terminal bulunamadı.'}
+                {state.data.length === 0 ? 'Görüntüleyebileceğiniz terminal bulunamadı.' : 'Filtrelere uyan terminal bulunamadı.'}
               </p>
             </div>
           ) : (

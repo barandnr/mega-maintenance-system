@@ -48,25 +48,28 @@ function MobileNavigation() {
   )
 }
 
-function WorkspaceBreadcrumbs({ pilotPageTitle }: { pilotPageTitle?: string }) {
+type Breadcrumb = { label: string; href: AppRouteHref }
+
+function WorkspaceBreadcrumbs({ pilotPageTitle, pilotAncestors }: { pilotPageTitle?: string; pilotAncestors?: readonly Breadcrumb[] }) {
   const { pathname, search } = useRouter()
   const ancestors: { label: string; href: AppRouteHref }[] = []
 
   if (isTerminalSubpath(pathname)) {
     ancestors.push({ label: 'Terminaller', href: terminalListHref(search) })
     const route = resolveTerminalSubroute(pathname)
-    if (route.kind !== 'terminal') {
+    if (pilotAncestors) {
+      ancestors.push(...pilotAncestors)
+    } else if (route.kind === 'equipment-list' || route.kind === 'equipment-detail') {
       const filters = readTerminalFilters(search)
       const { id, name } = route.terminal
       ancestors.push({ label: name, href: terminalPathWithFilters(terminalDetailPath(id), filters) })
-      const equipmentRoute = route.kind === 'equipment-list' || route.kind === 'equipment-detail'
-      if (route.kind === 'island' || (equipmentRoute && route.island)) {
+      if (route.island) {
         ancestors.push({
           label: 'Dolum Adaları',
           href: terminalPathWithFilters(fillingIslandListPath(id), filters),
         })
       }
-      if (equipmentRoute && route.island) {
+      if (route.island) {
         ancestors.push({
           label: route.island.name,
           href: terminalPathWithFilters(fillingIslandDetailPath(id, route.island.id), filters),
@@ -102,7 +105,9 @@ function WorkspaceBreadcrumbs({ pilotPageTitle }: { pilotPageTitle?: string }) {
   )
 }
 
-export function AppLayout({ children, pilotPageTitle }: { children: ReactNode; pilotPageTitle?: string }) {
+export function AppLayout({ children, pilotPageTitle, pilotAncestors }: {
+  children: ReactNode; pilotPageTitle?: string; pilotAncestors?: readonly Breadcrumb[]
+}) {
   const { pathname } = useRouter()
   const { session } = useAuth()
 
@@ -128,7 +133,7 @@ export function AppLayout({ children, pilotPageTitle }: { children: ReactNode; p
             <div className="lg:hidden">
               <Brand compact href={ROUTES.dashboard} />
             </div>
-            <WorkspaceBreadcrumbs pilotPageTitle={pilotPageTitle} />
+            <WorkspaceBreadcrumbs pilotPageTitle={pilotPageTitle} pilotAncestors={pilotAncestors} />
           </div>
           <div className="flex min-w-0 items-center gap-3">
             {session ? (
