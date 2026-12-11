@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { webcrypto } from 'node:crypto'
 import { useAuth } from '@/auth/auth-context'
 import { useRouter } from '@/router/router-context'
 import { ROUTES } from '@/router/routes'
@@ -19,6 +20,8 @@ const healthFetch = vi.fn<typeof fetch>()
 const terminalFetch = vi.fn<typeof fetch>()
 const islandFetch = vi.fn<typeof fetch>()
 const equipmentFetch = vi.fn<typeof fetch>()
+const registrationLocationsFetch = vi.fn<typeof fetch>()
+const registrationFetch = vi.fn<typeof fetch>()
 const sessionId = '00000000-0000-4000-8000-000000000001'
 const terminalA = { id: 'df77bea1-47c0-4991-8b89-b4d6b6b8da68', displayName: 'Pilot Terminal A' }
 const terminalB = 'ea8b28b8-880e-4ce1-ab59-99e2ee7ec74f'
@@ -39,6 +42,10 @@ const assets = [
 const equipmentPath = `/terminaller/${terminalA.id}/ekipmanlar`
 const islandEquipmentPath = `/terminaller/${terminalA.id}/dolum-adalari/${islandA.id}/ekipmanlar`
 const equipmentApi = `/api/terminals/${terminalA.id}/equipment`
+const registrationLocationsApi = '/api/equipment-registration/locations'
+const registrationApi = `/api/terminals/${terminalA.id}/locations/${islandA.id}/equipment`
+const allowedRegistrationLocations = [{ terminal: terminalA, location: islandA }]
+const registrationResult = { assetId: assets[0].id, installationId: 'e5110000-0000-4000-8000-000000000003' }
 let signedInUser: string | null
 
 function seedSession(userName = 'Pilot Kullanıcı') {
@@ -53,6 +60,8 @@ beforeEach(() => {
   signedInUser = null
   healthFetch.mockReset().mockImplementation(async () => healthyResponse())
   terminalFetch.mockReset().mockImplementation(async () => Response.json([terminalA]))
+  registrationLocationsFetch.mockReset().mockImplementation(async () => Response.json([]))
+  registrationFetch.mockReset().mockImplementation(async () => Response.json(registrationResult, { status: 201 }))
   islandFetch.mockReset().mockImplementation(async (request) => {
     const list = '/api/terminals/' + terminalA.id + '/filling-islands'
     const path = String(request)
@@ -88,12 +97,64 @@ beforeEach(() => {
         return new Response(null, { status: 204 })
       case '/api/terminals':
         return terminalFetch(url, options)
+      case registrationLocationsApi:
+        return registrationLocationsFetch(url, options)
+      case registrationApi:
+        return registrationFetch(url, options)
       default:
         if (url.startsWith('/api/terminals/') && url.includes('/equipment')) return equipmentFetch(url, options)
         if (url.startsWith('/api/terminals/') && url.includes('/filling-islands')) return islandFetch(url, options)
         return healthFetch(url, options)
     }
   }))
+})
+
+it('D3 registration only exposes the action when the server grants a location', async () => {
+  seedSession()
+  await renderApp()
+  expect(registrationLocationsFetch).toHaveBeenCalledWith(registrationLocationsApi, expect.objectContaining({ cache: 'no-store' }))
+  expect(screen.queryByRole('button', { name: 'Ekipman Ekle' })).not.toBeInTheDocument()
+})
+
+it('D3 registration retries the same request with one scoped idempotency key and confirms when detail is unavailable', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  seedSession()
+  registrationLocationsFetch.mockImplementation(async () => Response.json(allowedRegistrationLocations))
+  registrationFetch.mockResolvedValueOnce(new Response(null, { status: 503 }))
+  equipmentFetch.mockResolvedValue(new Response(null, { status: 404 }))
+  await renderApp()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Ekipman Ekle' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Ekipman Ekle' }))
+  expect(dialog.getByRole('option', { name: 'Pilot Terminal A · Pilot A Dolum Adası 1' })).toBeInTheDocument()
+  expect(dialog.queryByRole('option', { name: /Terminal B|Adası 2/ })).not.toBeInTheDocument()
+  await user.type(dialog.getByLabelText('Ekipman adı'), 'Pilot Yeni Ekipman')
+  const submit = dialog.getByRole('button', { name: 'Kaydet' })
+  await user.click(submit)
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Kayıt sonucu doğrulanamadı')
+  await user.click(submit)
+  expect(await dialog.findByText('Ekipman kaydedildi.')).toBeVisible()
+  expect(window.location.pathname).toBe('/')
+  const [initial, retry] = registrationFetch.mock.calls.map(([, options]) => new Headers(options?.headers))
+  const key = initial?.get('Idempotency-Key')
+  expect(key).toMatch(/^v1:personnel\.asset\.create-and-install:[a-f0-9]{32}:[a-f0-9]{32}:[A-F0-9]{64}$/)
+  expect(initial?.get('X-CSRF-TOKEN')).toBe('test-csrf')
+  expect(retry?.get('Idempotency-Key')).toBe(key)
+  expect(registrationFetch).toHaveBeenCalledTimes(2)
+})
+
+it('D3 registration opens the committed detail only after a successful detail permission check', async () => {
+  vi.stubGlobal('crypto', webcrypto)
+  seedSession()
+  registrationLocationsFetch.mockImplementation(async () => Response.json(allowedRegistrationLocations))
+  await renderApp()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Ekipman Ekle' }))
+  const dialog = within(screen.getByRole('dialog', { name: 'Ekipman Ekle' }))
+  await user.type(dialog.getByLabelText('Ekipman adı'), 'Pilot Pompa')
+  await user.click(dialog.getByRole('button', { name: 'Kaydet' }))
+  expect(await screen.findByRole('heading', { name: 'Pilot Pompa', level: 1 })).toBeVisible()
+  expect(window.location.pathname).toBe(equipmentPath + '/' + assets[0].id)
 })
 
 it('A2 checks the backend session and ignores an old demo session before redirecting to login', async () => {
