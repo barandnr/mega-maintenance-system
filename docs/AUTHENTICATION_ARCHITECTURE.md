@@ -1,5 +1,7 @@
 # Kimlik doğrulama mimarisi
 
+> 11 Aralık 2026 güncel durum. A2 ile gerçek React girişi yerel HTTPS pilotunda etkin. Üretim ve A3 kapsamı ayrı karar gerektirir. Aşağıdaki tarihli kararlar ilk onaylarını anlatır. [Güncel pilot kullanımı](PILOT.md)
+
 16 Kasım 2026: PR #14 görevi A2 mimarisini, UserSessions şemasını ve başlangıç güvenlik politikalarını açıkça onayladı. [A1](IDENTITY_A1.md) korunur. Gerçek aktivasyon, ilk yönetici, MFA/kurtarma, React login, terminal yetkilendirmesi ve production dağıtımı bu onayın dışındadır.
 
 ## Uygulanan zincir

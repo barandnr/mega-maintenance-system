@@ -40,3 +40,11 @@ Bu kurallar, bu depoda yapılan tüm geliştirme görevleri için geçerlidir.
     - Sonraki önerilen adım
 
 16. **Kuralların korunması:** AGENTS.md dosyasını veya onaylanmış proje kurallarını kullanıcının açık izni olmadan değiştirme. Bir kural değişikliği gerektiğinde gerekçesini ve önerilen değişikliği açıklayıp önce onay iste.
+
+17. **Ürün teslimi:** İş akışlarını kullanıcı sonucu ve doğrulanabilir kabul ölçütleriyle tanımla. Büyük işleri küçük ve bağımsız teslimatlara ayır. Taslak, demo, pilot ve üretim durumlarını raporda ayrı belirt.
+
+18. **Doğrulama ve kanıt:** Değişikliğe uygun hedefli testi seç. Uygulanabilir güncel kanıtı yeniden kullan ve tam paketi yalnız görev gerektiriyorsa çalıştır. Her test koşusunda benzersiz çıktı dizini kullan. Önceki kanıtların üzerine yazma.
+
+19. **İzolasyon ve geçici dosyalar:** Aktif iş dalını, çalışan pilotu, güvenlik sınırlarını ve korunan dosyaları muhafaza et. Yalnız göreve ait geçici veriyi onaylı dizinde tut. Temizlikten önce tam hedef yolu ve süreç sahipliğini doğrula. Başka kümeleri, worktree’leri ve arşivleri kaldırma.
+
+20. **Git ve uzak ayarlar:** Stage, commit, push ve merge işlemlerini kullanıcı yürütür. Codex yalnız kullanıcının açıkça istediği ayrı çalışma alanını hazırlayabilir. Uzak depo ayarları ve erişim politikası için ayrı kullanıcı onayı gerekir.

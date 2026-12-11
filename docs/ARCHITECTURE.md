@@ -1,5 +1,7 @@
 # Backend mimarisi
 
+> 11 Aralık 2026 güncel durum. Yerel HTTPS pilotunda A2 ile yetkili terminal, dolum adası ve ekipman okunur. Depodaki geçmiş tasarım ve doğrulama kayıtları kendi tarihlerini korur. [Pilot sınırı ve kurulum](PILOT.md) · [Güncel ürün kapsamı](PRODUCT_ROADMAP.md)
+
 > 19 Kasım 2026 — C1-A çalışma branch'inde dört authority tablosu ve statik rol/operation politikası eklenir. Typed authority audit, deferred atomiklik ve kapalı runtime ACL sınırı [C1-A uygulama kaydında](AUTHORIZATION_C1_A_IMPLEMENTATION.md) açıklanır. Association audit referansı yalnız kayıt oluşturma kanıtıdır; gerçek iş ilişkisi doğrulaması değildir. Operator bootstrap, C1-B/C/D/E ve pozitif BusinessAccess açılmaz. Aşağıdaki önceki aşama kayıtları tarihsel bağlamlarıyla korunur.
 
 > 18 Kasım 2026 — B2.7-A/B, [kayıt sorumluluğu ve audit temelini](RECORD_RESPONSIBILITY_AUDIT_B2_7.md) ekler: iki append-only sidecar/audit tablosu, Identity A2 önkoşulu, gerçek server session actor'ı ve zorunlu atomik capture. Yeni migration/operator rolü ayrı incelenir. C1 tabloları, pozitif BusinessAccess veya yeni endpoint açılmaz; eski domain kimlikleri ve B2.3–B2.6 SQL protokolleri korunur.
