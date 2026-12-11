@@ -87,9 +87,20 @@ foreach ($case in $cases) {
     $output = & $shell -NoProfile -ExecutionPolicy Bypass -File $checker -ResultsDirectory $results -SourceRoot $root 2>&1
     $actual = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
-    if ((($actual -eq 0) -ne ($case.Expected -eq 0)) -or
-        ($case.ErrorText -and ($output -join ' ') -notlike "*$($case.ErrorText)*")) {
+    if (($actual -eq 0) -ne ($case.Expected -eq 0)) {
         throw "Coverage gate regression $($case.Name). Exit $actual. $output"
+    }
+    if ($case.ErrorText) {
+        # Check the exception before PowerShell formats it for the terminal.
+        $message = try {
+            & $checker -ResultsDirectory $results -SourceRoot $root | Out-Null
+        }
+        catch {
+            $_.Exception.Message
+        }
+        if ($message -cne $case.ErrorText) {
+            throw "Coverage gate regression $($case.Name). Expected '$($case.ErrorText)', received '$message'."
+        }
     }
     Write-Output "PASS $($case.Name) (exit $actual)"
 }
