@@ -26,8 +26,11 @@ foreach ($report in $reports) {
         if ($module -notin @($layers | ForEach-Object { "MegaMaintenance.$_" })) {
             throw "Unexpected production module in coverage report: $module"
         }
+        $generatedSource = '^(?:src/)?' + [regex]::Escape($module) + '/obj/(?:(?!\.{1,2}/)[^/]+/)*[^/]+\.g(?:\.i)?\.cs$'
         foreach ($class in $package.SelectNodes('classes/class')) {
             $relativeFilename = [string] $class.filename
+            # Source generators can report virtual paths under obj even when no file was emitted.
+            if ($relativeFilename.Replace('\', '/') -match $generatedSource) { continue }
             $candidates = @($coverage.SelectNodes('/coverage/sources/source') | ForEach-Object {
                 $candidate = [IO.Path]::GetFullPath((Join-Path $_.InnerText $relativeFilename))
                 if (Test-Path -LiteralPath $candidate -PathType Leaf) { $candidate }

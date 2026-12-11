@@ -44,6 +44,9 @@ internal static partial class PilotTerminalEndpoints
         islands.MapGet("/{islandId:guid}/equipment/{assetId:guid}",
             (Guid terminalId, Guid islandId, Guid assetId, HttpContext context, CancellationToken cancellationToken) =>
                 ReadAsync(context, settings.ConnectionString, app.Logger, ReadKind.Equipment, terminalId, islandId, assetId, cancellationToken));
+
+        if (app.Configuration.GetValue<bool>("Pilot:EquipmentRegistrationEnabled"))
+            PilotEquipmentRegistrationEndpoints.Map(app, terminals, settings.ConnectionString, app.Logger);
     }
 
     private enum ReadKind { Terminals, FillingIslands, Equipment }

@@ -18,6 +18,7 @@ import { useHealth } from '@/health/use-health'
 import { RouteLink } from '@/router/RouteLink'
 import { ROUTES, terminalDetailPath } from '@/router/routes'
 import { DEMO_TERMINALS } from '@/terminals/demo-terminals'
+import { EquipmentRegistrationAction } from '@/terminals/EquipmentRegistrationAction'
 import { getDemoEquipment } from '@/terminals/demo-equipment'
 import { TerminalStatusBadge } from '@/terminals/TerminalStatusBadge'
 import { DEMO_KPIS, DEMO_MAINTENANCE_RECORDS } from './demo-data'
@@ -79,9 +80,12 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-lg border bg-accent px-3.5 py-2 text-[12px] font-bold text-secondary-text">
-          <FlaskConical size={15} aria-hidden="true" />
-          Örnek / Demo Veri (Prototip Modu)
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-lg border bg-accent px-3.5 py-2 text-[12px] font-bold text-secondary-text">
+            <FlaskConical size={15} aria-hidden="true" />
+            Örnek / Demo Veri (Prototip Modu)
+          </div>
+          {session && <EquipmentRegistrationAction key={session.id} accountId={session.id} />}
         </div>
       </div>
 

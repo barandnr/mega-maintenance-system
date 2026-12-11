@@ -13,13 +13,17 @@ async function readUser(response: Response): Promise<SessionUser | null> {
   return user
 }
 
-async function post(path: 'login' | 'logout', credentials?: { userName: string; password: string }) {
+export async function requestAntiforgeryToken(signal?: AbortSignal): Promise<string> {
   // A2 rotates the antiforgery cookie on authentication changes.
-  const tokenResponse = await fetch('/api/auth/antiforgery', { cache: 'no-store' })
+  const tokenResponse = await fetch('/api/auth/antiforgery', { cache: 'no-store', signal })
   if (!tokenResponse.ok) throw new Error('Antiforgery request failed')
   const { requestToken } = await tokenResponse.json()
   if (typeof requestToken !== 'string' || !requestToken) throw new Error('Invalid antiforgery response')
+  return requestToken
+}
 
+async function post(path: 'login' | 'logout', credentials?: { userName: string; password: string }) {
+  const requestToken = await requestAntiforgeryToken()
   return fetch(`/api/auth/${path}`, {
     method: 'POST',
     cache: 'no-store',
