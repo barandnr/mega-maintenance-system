@@ -1,11 +1,11 @@
 import { useCallback, useEffect } from 'react'
-import { ArrowLeft, FileQuestion } from 'lucide-react'
+import { ArrowLeft, ArrowRight, FileQuestion, HardDrive } from 'lucide-react'
 import { readFillingIslands } from '@/api/filling-islands'
 import { Button } from '@/components/ui/button'
 import { AppLayout } from '@/layout/AppLayout'
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
-import { fillingIslandListPath, terminalDetailPath } from '@/router/routes'
+import { equipmentListPath, fillingIslandListPath, terminalDetailPath } from '@/router/routes'
 import { FillingIslandDetailPage } from './FillingIslandDetailPage'
 import { FillingIslandListPage } from './FillingIslandListPage'
 import { islandPathWithFilters, readTerminalFilters, terminalPathWithFilters } from './terminal-filters'
@@ -50,6 +50,14 @@ export function PilotFillingIslandPage({ terminalId, islandId }: { terminalId: s
         {missing && <p className="mt-2 text-sm text-muted-foreground">Bu adreste görüntüleyebileceğiniz dolum adası bulunamadı.</p>}
       </header>
       {data && !islandId && <FillingIslandListPage {...data} />}
+      {data && islandId && (
+        <RouteLink href={islandPathWithFilters(equipmentListPath(terminalId, islandId), search)}
+          className="surface mb-5 flex max-w-md items-center gap-3 p-5 transition-colors hover:border-brand/60 hover:underline">
+          <HardDrive size={18} className="text-brand" aria-hidden="true" />
+          <span className="flex-1 font-semibold">Ekipmanlar</span>
+          <ArrowRight size={16} className="text-secondary-text" aria-hidden="true" />
+        </RouteLink>
+      )}
       <Button asChild variant="outline">
         <RouteLink href={islandId ? listHref : terminalHref}>
           <ArrowLeft aria-hidden="true" />

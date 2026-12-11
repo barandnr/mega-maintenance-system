@@ -12,17 +12,12 @@ import {
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
 import {
-  equipmentListPath,
-  fillingIslandDetailPath,
-  fillingIslandListPath,
   getRouteTitle,
   isTerminalSubpath,
-  resolveTerminalSubroute,
   ROUTES,
-  terminalDetailPath,
   type AppRouteHref,
 } from '@/router/routes'
-import { readTerminalFilters, terminalListHref, terminalPathWithFilters } from '@/terminals/terminal-filters'
+import { terminalListHref } from '@/terminals/terminal-filters'
 import { ThemeToggle } from '@/theme/ThemeToggle'
 import { Navigation } from './Navigation'
 import { Brand } from './Brand'
@@ -56,32 +51,7 @@ function WorkspaceBreadcrumbs({ pilotPageTitle, pilotAncestors }: { pilotPageTit
 
   if (isTerminalSubpath(pathname)) {
     ancestors.push({ label: 'Terminaller', href: terminalListHref(search) })
-    const route = resolveTerminalSubroute(pathname)
-    if (pilotAncestors) {
-      ancestors.push(...pilotAncestors)
-    } else if (route.kind === 'equipment-list' || route.kind === 'equipment-detail') {
-      const filters = readTerminalFilters(search)
-      const { id, name } = route.terminal
-      ancestors.push({ label: name, href: terminalPathWithFilters(terminalDetailPath(id), filters) })
-      if (route.island) {
-        ancestors.push({
-          label: 'Dolum Adaları',
-          href: terminalPathWithFilters(fillingIslandListPath(id), filters),
-        })
-      }
-      if (route.island) {
-        ancestors.push({
-          label: route.island.name,
-          href: terminalPathWithFilters(fillingIslandDetailPath(id, route.island.id), filters),
-        })
-      }
-      if (route.kind === 'equipment-detail') {
-        ancestors.push({
-          label: 'Ekipmanlar',
-          href: terminalPathWithFilters(equipmentListPath(id, route.island?.id), filters),
-        })
-      }
-    }
+    if (pilotAncestors) ancestors.push(...pilotAncestors)
   }
 
   return (

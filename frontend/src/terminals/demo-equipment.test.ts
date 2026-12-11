@@ -26,14 +26,14 @@ it('preserves 64 unique device identities, terminal totals, and 56 assigned devi
   }
 })
 
-it('resolves every device under its terminal and each installed device under exactly its own island', () => {
+it('keeps every legacy demo equipment address unavailable', () => {
   for (const record of DEMO_EQUIPMENT) {
     const { device, terminalId, placement } = record
     expect(resolveTerminalSubroute(equipmentDetailPath(terminalId, device.id)))
-      .toMatchObject({ kind: 'equipment-detail', equipment: record })
+      .toEqual({ kind: 'equipment-unavailable' })
     if (placement.kind === 'island') {
       expect(resolveTerminalSubroute(equipmentDetailPath(terminalId, device.id, placement.islandId)))
-        .toMatchObject({ kind: 'equipment-detail', equipment: record })
+        .toEqual({ kind: 'equipment-unavailable' })
     }
   }
 })

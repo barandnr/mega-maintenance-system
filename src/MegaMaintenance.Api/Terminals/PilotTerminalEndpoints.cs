@@ -26,17 +26,31 @@ internal static partial class PilotTerminalEndpoints
             throw new InvalidOperationException("The terminal list requires the isolated loopback pilot database.");
 
         app.MapGet("/api/terminals", (HttpContext context, CancellationToken cancellationToken) =>
-            ReadAsync(context, settings.ConnectionString, app.Logger, cancellationToken))
+            ReadAsync(context, settings.ConnectionString, app.Logger, ReadKind.Terminals, cancellationToken: cancellationToken))
             .RequireAuthorization("SessionOnly");
-        var islands = app.MapGroup("/api/terminals/{terminalId:guid}/filling-islands").RequireAuthorization("SessionOnly");
+
+        var terminals = app.MapGroup("/api/terminals/{terminalId:guid}").RequireAuthorization("SessionOnly");
+        var islands = terminals.MapGroup("/filling-islands");
         islands.MapGet("", (Guid terminalId, HttpContext context, CancellationToken cancellationToken) =>
-            ReadAsync(context, settings.ConnectionString, app.Logger, cancellationToken, terminalId));
+            ReadAsync(context, settings.ConnectionString, app.Logger, ReadKind.FillingIslands, terminalId, cancellationToken: cancellationToken));
         islands.MapGet("/{islandId:guid}", (Guid terminalId, Guid islandId, HttpContext context, CancellationToken cancellationToken) =>
-            ReadAsync(context, settings.ConnectionString, app.Logger, cancellationToken, terminalId, islandId));
+            ReadAsync(context, settings.ConnectionString, app.Logger, ReadKind.FillingIslands, terminalId, islandId, cancellationToken: cancellationToken));
+        terminals.MapGet("/equipment", (Guid terminalId, HttpContext context, CancellationToken cancellationToken) =>
+            ReadAsync(context, settings.ConnectionString, app.Logger, ReadKind.Equipment, terminalId, cancellationToken: cancellationToken));
+        terminals.MapGet("/equipment/{assetId:guid}", (Guid terminalId, Guid assetId, HttpContext context, CancellationToken cancellationToken) =>
+            ReadAsync(context, settings.ConnectionString, app.Logger, ReadKind.Equipment, terminalId, assetId: assetId, cancellationToken: cancellationToken));
+        islands.MapGet("/{islandId:guid}/equipment", (Guid terminalId, Guid islandId, HttpContext context, CancellationToken cancellationToken) =>
+            ReadAsync(context, settings.ConnectionString, app.Logger, ReadKind.Equipment, terminalId, islandId, cancellationToken: cancellationToken));
+        islands.MapGet("/{islandId:guid}/equipment/{assetId:guid}",
+            (Guid terminalId, Guid islandId, Guid assetId, HttpContext context, CancellationToken cancellationToken) =>
+                ReadAsync(context, settings.ConnectionString, app.Logger, ReadKind.Equipment, terminalId, islandId, assetId, cancellationToken));
     }
 
+    private enum ReadKind { Terminals, FillingIslands, Equipment }
+
     private static async Task<IResult> ReadAsync(HttpContext context, string connectionString, ILogger logger,
-        CancellationToken cancellationToken, Guid? terminalId = null, Guid? islandId = null)
+        ReadKind kind, Guid? terminalId = null, Guid? islandId = null, Guid? assetId = null,
+        CancellationToken cancellationToken = default)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (context.Connection.RemoteIpAddress is not { } address || !IPAddress.IsLoopback(address))
@@ -54,20 +68,27 @@ internal static partial class PilotTerminalEndpoints
                 connection, transaction);
             await limits.ExecuteNonQueryAsync(cancellationToken);
 
-            var sql = terminalId.HasValue
-                ? "SELECT mvp_terminal_read.read_filling_islands($1, $2, $3, $4)::text"
-                : "SELECT mvp_terminal_read.list_terminals($1, $2)::text";
+            var sql = kind switch
+            {
+                ReadKind.Terminals => "SELECT mvp_terminal_read.list_terminals($1, $2)::text",
+                ReadKind.FillingIslands => "SELECT mvp_terminal_read.read_filling_islands($1, $2, $3, $4)::text",
+                ReadKind.Equipment => "SELECT mvp_terminal_read.read_equipment($1, $2, $3, $4, $5)::text",
+                _ => throw new ArgumentOutOfRangeException(nameof(kind))
+            };
             await using var query = new NpgsqlCommand(sql, connection, transaction);
             query.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = actor.AccountId });
             query.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = actor.SessionId });
-            if (terminalId.HasValue)
+            if (kind != ReadKind.Terminals)
             {
-                query.Parameters.Add(new NpgsqlParameter<Guid> { TypedValue = terminalId.Value });
-                query.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = (object?)islandId ?? DBNull.Value });
+                query.Parameters.Add(UuidParameter(terminalId));
+                query.Parameters.Add(UuidParameter(islandId));
             }
 
+            if (kind == ReadKind.Equipment)
+                query.Parameters.Add(UuidParameter(assetId));
+
             var response = await query.ExecuteScalarAsync(cancellationToken);
-            if (terminalId.HasValue && response is DBNull)
+            if (kind != ReadKind.Terminals && response is DBNull)
                 return Results.NotFound();
             if (response is not string payload)
                 return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
@@ -92,6 +113,9 @@ internal static partial class PilotTerminalEndpoints
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
     }
+
+    private static NpgsqlParameter UuidParameter(Guid? value) =>
+        new() { NpgsqlDbType = NpgsqlDbType.Uuid, Value = (object?)value ?? DBNull.Value };
 
     [LoggerMessage(EventId = 101, Level = LogLevel.Warning, Message = "Pilot terminal read unavailable ({FailureCode}).")]
     private static partial void ReadUnavailable(ILogger logger, string failureCode);
