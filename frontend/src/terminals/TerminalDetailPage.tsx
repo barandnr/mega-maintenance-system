@@ -70,14 +70,24 @@ export function PilotTerminalDetailPage({ id }: Readonly<{ id: string }>) {
         )}
       </header>
       {terminal && (
-        <RouteLink
-          href={terminalPathWithFilters(fillingIslandListPath(terminal.id), readTerminalFilters(search))}
-          className="surface mb-5 flex max-w-md items-center gap-3 p-5 transition-colors hover:border-brand/60 hover:underline"
-        >
-          <Layers size={18} className="text-brand" aria-hidden="true" />
-          <span className="flex-1 font-semibold">Dolum Adaları</span>
-          <ArrowRight size={16} className="text-secondary-text" aria-hidden="true" />
-        </RouteLink>
+        <div className="mb-5 grid gap-3 sm:grid-cols-2">
+          <RouteLink
+            href={terminalPathWithFilters(fillingIslandListPath(terminal.id), readTerminalFilters(search))}
+            className="surface flex items-center gap-3 p-5 transition-colors hover:border-brand/60 hover:underline"
+          >
+            <Layers size={18} className="text-brand" aria-hidden="true" />
+            <span className="flex-1 font-semibold">Dolum Adaları</span>
+            <ArrowRight size={16} className="text-secondary-text" aria-hidden="true" />
+          </RouteLink>
+          <RouteLink
+            href={terminalPathWithFilters(equipmentListPath(terminal.id), readTerminalFilters(search))}
+            className="surface flex items-center gap-3 p-5 transition-colors hover:border-brand/60 hover:underline"
+          >
+            <HardDrive size={18} className="text-brand" aria-hidden="true" />
+            <span className="flex-1 font-semibold">Ekipmanlar</span>
+            <ArrowRight size={16} className="text-secondary-text" aria-hidden="true" />
+          </RouteLink>
+        </div>
       )}
       <BackToTerminals />
     </AppLayout>

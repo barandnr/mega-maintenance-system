@@ -18,11 +18,27 @@ async function renderApp() {
 const healthFetch = vi.fn<typeof fetch>()
 const terminalFetch = vi.fn<typeof fetch>()
 const islandFetch = vi.fn<typeof fetch>()
+const equipmentFetch = vi.fn<typeof fetch>()
 const sessionId = '00000000-0000-4000-8000-000000000001'
 const terminalA = { id: 'df77bea1-47c0-4991-8b89-b4d6b6b8da68', displayName: 'Pilot Terminal A' }
 const terminalB = 'ea8b28b8-880e-4ce1-ab59-99e2ee7ec74f'
 const islandA = { id: 'f4110000-0000-4000-8000-000000000a01', displayName: 'Pilot A Dolum Adası 1' }
 const islandA2 = { id: 'f4110000-0000-4000-8000-000000000a02', displayName: 'Pilot A Dolum Adası 2' }
+const assets = [
+  {
+    id: 'e5110000-0000-4000-8000-000000000001', displayName: 'Pilot Pompa',
+    manufacturer: 'Örnek Üretici', model: 'P-01', serialNumber: 'TEST-01',
+    location: { ...islandA, isFillingIsland: true },
+  },
+  {
+    id: 'e5110000-0000-4000-8000-000000000002', displayName: 'Pilot Sayaç',
+    manufacturer: null, model: null, serialNumber: null,
+    location: { id: 'e5110000-0000-4000-8000-0000000000a1', displayName: 'Bakım Alanı', isFillingIsland: false },
+  },
+] as const
+const equipmentPath = `/terminaller/${terminalA.id}/ekipmanlar`
+const islandEquipmentPath = `/terminaller/${terminalA.id}/dolum-adalari/${islandA.id}/ekipmanlar`
+const equipmentApi = `/api/terminals/${terminalA.id}/equipment`
 let signedInUser: string | null
 
 function seedSession(userName = 'Pilot Kullanıcı') {
@@ -44,6 +60,15 @@ beforeEach(() => {
     const island = [islandA, islandA2].find(({ id }) => path === list + '/' + id)
     return island ? Response.json({ terminal: terminalA, islands: [island] }) : new Response(null, { status: 404 })
   })
+  equipmentFetch.mockReset().mockImplementation(async (request) => {
+    const path = String(request)
+    const island = [islandA, islandA2].find(({ id }) => path.startsWith(`/api/terminals/${terminalA.id}/filling-islands/${id}/equipment`)) ?? null
+    const list = island ? `/api/terminals/${terminalA.id}/filling-islands/${island.id}/equipment` : equipmentApi
+    const visible = island ? assets.filter((item) => item.location.id === island.id) : assets
+    if (path === list) return Response.json({ terminal: terminalA, island, equipment: visible })
+    const asset = visible.find(({ id }) => path === list + '/' + id)
+    return asset ? Response.json({ terminal: terminalA, island, equipment: [asset] }) : new Response(null, { status: 404 })
+  })
   vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
     switch (url) {
       case '/api/auth/session':
@@ -64,6 +89,7 @@ beforeEach(() => {
       case '/api/terminals':
         return terminalFetch(url, options)
       default:
+        if (url.startsWith('/api/terminals/') && url.includes('/equipment')) return equipmentFetch(url, options)
         if (url.startsWith('/api/terminals/') && url.includes('/filling-islands')) return islandFetch(url, options)
         return healthFetch(url, options)
     }
@@ -289,63 +315,79 @@ it('shows an island API error and retries without demo data', async () => {
   expect(await main.findByRole('link', { name: islandA.displayName })).toBeVisible()
 })
 
-it.each([
-  ['term-marmara', 22],
-  ['term-ege', 18],
-  ['term-karadeniz', 14],
-  ['term-anadolu', 10],
-] as const)('opens every %s equipment link from its terminal summary', async (id, count) => {
+it('opens the terminal equipment list and preserves scoped UUIDs and URL filters through details', async () => {
   seedSession()
-  window.history.replaceState(null, '', `/terminaller/${id}`)
+  window.history.replaceState(null, '', `/terminaller/${terminalA.id}?q=Pilot`)
   const user = userEvent.setup()
   await renderApp()
-
-  const main = within(screen.getByRole('main'))
-  const summary = main.getByRole('link', { name: /Ekipmanlar/ })
-  expect(within(summary).getByText(String(count), { exact: true })).toBeInTheDocument()
-  await user.click(summary)
-  const path = `/terminaller/${id}/ekipmanlar`
-  expect(window.location.pathname).toBe(path)
-  expect(main.getByRole('heading', { name: 'Ekipmanlar', level: 1 })).toHaveFocus()
-  const list = within(main.getByRole('list', { name: 'Ekipman kayıtları' }))
-  const links = list.getAllByRole('link')
-  expect(links).toHaveLength(count)
-  const hrefs = links.map((link) => link.getAttribute('href'))
-  expect(new Set(hrefs).size).toBe(count)
-  for (const href of hrefs) {
-    expect(href).toMatch(new RegExp(`^${path}/eq-\\d{3}$`))
-  }
+  const main = () => within(screen.getByRole('main'))
+  await user.click(await main().findByRole('link', { name: 'Ekipmanlar' }))
+  expect(window.location.pathname).toBe(equipmentPath)
+  expect(main().getByRole('heading', { name: 'Ekipmanlar', level: 1 })).toHaveFocus()
+  const list = within(await main().findByRole('list', { name: 'Ekipman kayıtları' }))
+  expect(list.getAllByRole('link')).toHaveLength(2)
+  await user.type(main().getByRole('searchbox', { name: 'Ekipman ara' }), 'test-01')
+  await user.selectOptions(main().getByRole('combobox', { name: 'Kurulum konumu' }), 'island')
+  expect(main().queryByRole('link', { name: assets[1].displayName })).not.toBeInTheDocument()
+  const filters = '?q=Pilot&ekipman=test-01&konum=island'
+  const detail = main().getByRole('link', { name: assets[0].displayName })
+  expect(detail).toHaveAttribute('href', equipmentPath + '/' + assets[0].id + filters)
+  await user.click(detail)
+  expect(await main().findByRole('heading', { name: assets[0].displayName, level: 1 })).toHaveFocus()
+  expect(main().getByText('Örnek Üretici')).toBeVisible()
+  expect(main().getByText(islandA.displayName)).toBeVisible()
+  await user.click(main().getByRole('link', { name: 'Ekipmanlara dön' }))
+  expect(window.location.search).toBe(filters)
+  expect(await main().findByRole('searchbox', { name: 'Ekipman ara' })).toHaveValue('test-01')
+  expect(equipmentFetch).toHaveBeenCalledWith(equipmentApi, expect.objectContaining({ cache: 'no-store' }))
   expect(healthFetch).not.toHaveBeenCalled()
 })
 
-it.each(['pilot-user-a', 'pilot-user-b'] as const)('shows both non-island equipment cases to %s', async (profile) => {
-  seedSession(profile)
-  window.history.replaceState(null, '', '/terminaller/term-ege/ekipmanlar')
-  const user = userEvent.setup()
+it('shows only the selected island’s authorized equipment and keeps its return link', async () => {
+  seedSession()
+  window.history.replaceState(null, '', islandEquipmentPath)
   await renderApp()
-
   const main = within(screen.getByRole('main'))
-  const detailCases = [
-    ['039', 'Ada ataması yok'],
-    ['040', 'Kurulum konumu bilinmiyor'],
-  ] as const
-  for (const [number, label] of detailCases) {
-    await user.click(main.getByRole('link', { name: new RegExp(`^Örnek Ekipman ${number}`) }))
-    expect(window.location.pathname).toBe(`/terminaller/term-ege/ekipmanlar/eq-${number}`)
-    expect(main.getByRole('heading', { name: `Örnek Ekipman ${number}`, level: 1 })).toHaveFocus()
-    expect(main.getByText(label, { exact: true })).toBeInTheDocument()
-    await user.click(main.getByRole('link', { name: 'Ekipmanlara dön' }))
-  }
-  expect(healthFetch).not.toHaveBeenCalled()
+  expect(await main.findByRole('link', { name: assets[0].displayName }))
+    .toHaveAttribute('href', islandEquipmentPath + '/' + assets[0].id)
+  expect(main.queryByRole('link', { name: assets[1].displayName })).not.toBeInTheDocument()
+  expect(main.getByRole('link', { name: 'Dolum adası detayına dön' }))
+    .toHaveAttribute('href', islandEquipmentPath.replace(/\/ekipmanlar$/, ''))
 })
 
 it.each([
-  ['/terminaller/yok/ekipmanlar', 'Terminal bulunamadı', 'Terminallere dön', '/terminaller'],
-  ['/terminaller/term-marmara/dolum-adalari/ege-ada-01/ekipmanlar', 'Dolum adası bulunamadı', 'Dolum adalarına dön', '/terminaller/term-marmara/dolum-adalari'],
-  ['/terminaller/term-ege/ekipmanlar/eq-001', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/ekipmanlar'],
-  ['/terminaller/term-ege/ekipmanlar/yok', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/ekipmanlar'],
-  ['/terminaller/term-ege/dolum-adalari/ege-ada-02/ekipmanlar/eq-023', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/dolum-adalari/ege-ada-02/ekipmanlar'],
-  ['/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar/eq-039', 'Ekipman bulunamadı', 'Ekipmanlara dön', '/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar'],
+  `/terminaller/${terminalB}/ekipmanlar`,
+  `${islandEquipmentPath}/${assets[1].id}`,
+  `${equipmentPath}/e5110000-0000-4000-8000-000000000099`,
+])('shows no data when an equipment request is denied or absent at %s', async (url) => {
+  seedSession()
+  window.history.replaceState(null, '', url)
+  await renderApp()
+  const main = within(screen.getByRole('main'))
+  expect(await main.findByRole('heading', { name: 'Ekipman bulunamadı', level: 1 })).toBeVisible()
+  expect(main.queryByRole('list', { name: 'Ekipman kayıtları' })).not.toBeInTheDocument()
+})
+
+it('offers retry after an API error and shows an empty result without demo data', async () => {
+  seedSession()
+  window.history.replaceState(null, '', equipmentPath)
+  equipmentFetch.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ terminal: terminalA, island: null, equipment: [] }))
+  await renderApp()
+  const main = within(screen.getByRole('main'))
+  expect(await main.findByRole('alert')).toHaveTextContent('Ekipman yüklenemedi.')
+  expect(main.queryByRole('list', { name: 'Ekipman kayıtları' })).not.toBeInTheDocument()
+  await userEvent.click(main.getByRole('button', { name: 'Yeniden dene' }))
+  expect(await main.findByText('Görüntüleyebileceğiniz ekipman bulunamadı.')).toBeVisible()
+})
+
+it.each([
+  ['/terminaller/yok/ekipmanlar', 'Ekipman bulunamadı', 'Terminallere dön', '/terminaller'],
+  ['/terminaller/term-marmara/dolum-adalari/ege-ada-01/ekipmanlar', 'Ekipman bulunamadı', 'Terminallere dön', '/terminaller'],
+  ['/terminaller/term-ege/ekipmanlar/eq-001', 'Ekipman bulunamadı', 'Terminallere dön', '/terminaller'],
+  ['/terminaller/term-ege/ekipmanlar/yok', 'Ekipman bulunamadı', 'Terminallere dön', '/terminaller'],
+  ['/terminaller/term-ege/dolum-adalari/ege-ada-02/ekipmanlar/eq-023', 'Ekipman bulunamadı', 'Terminallere dön', '/terminaller'],
+  ['/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar/eq-039', 'Ekipman bulunamadı', 'Terminallere dön', '/terminaller'],
   ['/terminaller/term-ege/ekipmanlar/eq-023/fazla', 'Terminal bulunamadı', 'Terminallere dön', '/terminaller'],
 ] as const)('handles the invalid equipment address %s in its own scope', async (url, heading, label, back) => {
   seedSession()
@@ -359,8 +401,8 @@ it.each([
 })
 
 it.each([
-  '/terminaller/term-ege/ekipmanlar',
-  '/terminaller/term-ege/dolum-adalari/ege-ada-01/ekipmanlar/eq-023',
+  equipmentPath,
+  islandEquipmentPath + '/' + assets[0].id,
 ])('preserves the sign-in gate for %s', async (url) => {
   window.history.replaceState(null, '', url)
   await renderApp()
