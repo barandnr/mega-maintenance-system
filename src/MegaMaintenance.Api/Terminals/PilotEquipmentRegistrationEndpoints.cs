@@ -1,10 +1,7 @@
 using System.Buffers;
 using System.Data;
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using MegaMaintenance.Api.Authentication;
 using MegaMaintenance.Domain.Assets;
 using Microsoft.AspNetCore.Antiforgery;
@@ -16,14 +13,8 @@ namespace MegaMaintenance.Api.Terminals;
 internal static partial class PilotEquipmentRegistrationEndpoints
 {
     private const string Operation = "personnel.asset.create-and-install";
-    private const int MaxBodyBytes = 4096;
     private const int NonceLength = 64;
     private static readonly SearchValues<char> NonceCharacters = SearchValues.Create("0123456789ABCDEF");
-    private static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
-    {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        Converters = { new JsonStringEnumConverter<SerialNumberPresence>(allowIntegerValues: false) }
-    };
 
     internal static void Map(IEndpointRouteBuilder app, RouteGroupBuilder terminals, string connectionString, ILogger logger)
     {
@@ -40,7 +31,7 @@ internal static partial class PilotEquipmentRegistrationEndpoints
         ILogger logger, CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        if (!IsLocalHttps(context))
+        if (!PilotEquipmentRequest.IsLocalHttps(context))
             return Results.NotFound();
         if (SessionCookieEvents.GetTrustedActor(context) is not { } actor)
             return Results.Unauthorized();
@@ -91,7 +82,7 @@ internal static partial class PilotEquipmentRegistrationEndpoints
         IAntiforgery antiforgery, string connectionString, ILogger logger, CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        if (!IsLocalHttps(context))
+        if (!PilotEquipmentRequest.IsLocalHttps(context))
             return Results.NotFound();
         if (SessionCookieEvents.GetTrustedActor(context) is not { } actor)
             return Results.Unauthorized();
@@ -103,7 +94,7 @@ internal static partial class PilotEquipmentRegistrationEndpoints
         if (header.Count != 1 || header[0] is not { } key || !IsScopedKey(key, terminalId, locationId))
             return Results.BadRequest();
 
-        var request = await ReadRequestAsync(context.Request, cancellationToken);
+        var request = await PilotEquipmentRequest.ReadAsync<RegistrationRequest>(context.Request, cancellationToken);
         if (request?.DisplayName is null || request.SerialNumberPresence is not { } serialPresence)
             return Results.BadRequest();
 
@@ -175,28 +166,11 @@ internal static partial class PilotEquipmentRegistrationEndpoints
         }
     }
 
-    private static bool IsLocalHttps(HttpContext context) =>
-        context.Request.IsHttps && context.Connection.RemoteIpAddress is { } address && IPAddress.IsLoopback(address);
-
     private static bool IsScopedKey(string key, Guid terminalId, Guid locationId)
     {
         var prefix = $"v1:{Operation}:{terminalId:N}:{locationId:N}:";
         return key.Length == prefix.Length + NonceLength && key.StartsWith(prefix, StringComparison.Ordinal)
             && key.AsSpan(prefix.Length).IndexOfAnyExcept(NonceCharacters) < 0;
-    }
-
-    private static async Task<RegistrationRequest?> ReadRequestAsync(HttpRequest request, CancellationToken cancellationToken)
-    {
-        if (!request.HasJsonContentType() || request.ContentLength > MaxBodyBytes)
-            return null;
-
-        var bytes = new byte[MaxBodyBytes + 1];
-        var length = await request.Body.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, cancellationToken);
-        if (length > MaxBodyBytes)
-            return null;
-
-        try { return JsonSerializer.Deserialize<RegistrationRequest>(bytes.AsSpan(0, length), RequestJson); }
-        catch (JsonException) { return null; }
     }
 
     private static byte[] PayloadDigest(Guid terminalId, Guid locationId, PhysicalAsset asset)

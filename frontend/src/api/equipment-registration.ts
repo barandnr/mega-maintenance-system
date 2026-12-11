@@ -1,19 +1,10 @@
 import { requestAntiforgeryToken } from './auth'
+import type { EquipmentMetadata } from './equipment'
 import { isPilotTerminal, isTerminalId, type PilotTerminal } from './terminals'
 
 export interface RegistrationLocation {
   readonly terminal: PilotTerminal
   readonly location: PilotTerminal
-}
-
-export type SerialNumberPresence = 'Unknown' | 'Provided' | 'Absent'
-
-interface EquipmentRegistration {
-  displayName: string
-  manufacturer: string | null
-  model: string | null
-  serialNumber: string | null
-  serialNumberPresence: SerialNumberPresence
 }
 
 export class EquipmentRegistrationError extends Error {
@@ -44,7 +35,7 @@ function hex(bytes: Uint8Array) {
 }
 
 export async function registerEquipment(accountId: string, scope: RegistrationLocation,
-  values: EquipmentRegistration, signal: AbortSignal): Promise<{ assetId: string; installationId: string }> {
+  values: EquipmentMetadata, signal: AbortSignal): Promise<{ assetId: string; installationId: string }> {
   const terminal = scope.terminal.id.toLowerCase()
   const location = scope.location.id.toLowerCase()
   const body = JSON.stringify(values)

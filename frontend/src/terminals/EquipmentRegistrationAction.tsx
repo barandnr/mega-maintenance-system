@@ -1,21 +1,18 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { readEquipment } from '@/api/equipment'
+import { readEquipment, type SerialNumberPresence } from '@/api/equipment'
 import {
   EquipmentRegistrationError,
   readRegistrationLocations,
   registerEquipment,
   type RegistrationLocation,
-  type SerialNumberPresence,
 } from '@/api/equipment-registration'
 import { Button } from '@/components/ui/button'
 import { useRouter } from '@/router/router-context'
 import { equipmentDetailPath } from '@/router/routes'
+import { EquipmentMetadataFields, equipmentFieldClass, equipmentLabelClass } from './EquipmentMetadataFields'
 import { usePilotResource } from './use-pilot-terminals'
-
-const labelClass = 'block space-y-1.5 text-[13px] font-semibold text-heading'
-const fieldClass = 'h-10 w-full rounded-lg border bg-card px-3 text-sm font-normal text-foreground'
 
 function registrationMessage(error: unknown) {
   const status = error instanceof EquipmentRegistrationError ? error.status : undefined
@@ -104,44 +101,16 @@ function EquipmentRegistrationForm({ accountId, locations }: {
         ) : (
           <form onSubmit={submit} aria-busy={pending} className="space-y-4">
             <fieldset disabled={pending} className="space-y-4">
-              <label className={labelClass}>
+              <label className={equipmentLabelClass}>
                 <span>Kurulum konumu</span>
-                <select className={fieldClass} name="location" required defaultValue={locations.length === 1 ? locations[0]?.location.id : ''}>
+                <select className={equipmentFieldClass} name="location" required defaultValue={locations.length === 1 ? locations[0]?.location.id : ''}>
                   {locations.length > 1 && <option value="" disabled>Konum seçin</option>}
                   {locations.map(({ terminal, location }) => (
                     <option key={location.id} value={location.id}>{terminal.displayName} · {location.displayName}</option>
                   ))}
                 </select>
               </label>
-              <label className={labelClass}>
-                <span>Ekipman adı</span>
-                <input className={fieldClass} name="displayName" required />
-              </label>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <label className={labelClass}>
-                  <span>Üretici</span>
-                  <input className={fieldClass} name="manufacturer" />
-                </label>
-                <label className={labelClass}>
-                  <span>Model</span>
-                  <input className={fieldClass} name="model" />
-                </label>
-              </div>
-              <label className={labelClass}>
-                <span>Seri numarası durumu</span>
-                <select className={fieldClass} value={serialPresence}
-                  onChange={(event) => setSerialPresence(event.target.value as SerialNumberPresence)}>
-                  <option value="Unknown">Bilinmiyor</option>
-                  <option value="Provided">Var</option>
-                  <option value="Absent">Yok</option>
-                </select>
-              </label>
-              {serialPresence === 'Provided' && (
-                <label className={labelClass}>
-                  <span>Seri numarası</span>
-                  <input className={fieldClass} name="serialNumber" required />
-                </label>
-              )}
+              <EquipmentMetadataFields serialPresence={serialPresence} onSerialPresenceChange={setSerialPresence} />
             </fieldset>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <div className="flex justify-end gap-2">

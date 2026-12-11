@@ -1,6 +1,6 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, FileQuestion } from 'lucide-react'
-import { readEquipment } from '@/api/equipment'
+import { canReviseEquipment, readEquipment } from '@/api/equipment'
 import { Button } from '@/components/ui/button'
 import { AppLayout } from '@/layout/AppLayout'
 import { RouteLink } from '@/router/RouteLink'
@@ -8,6 +8,7 @@ import { useRouter } from '@/router/router-context'
 import { equipmentListPath, fillingIslandDetailPath, fillingIslandListPath, terminalDetailPath } from '@/router/routes'
 import { EquipmentDetailPage } from './EquipmentDetailPage'
 import { EquipmentListPage } from './EquipmentListPage'
+import { EquipmentRevisionAction } from './EquipmentRevisionAction'
 import { equipmentPathWithFilters } from './equipment-filters'
 import { islandPathWithFilters, readTerminalFilters, terminalPathWithFilters } from './terminal-filters'
 import { usePilotResource } from './use-pilot-terminals'
@@ -19,6 +20,7 @@ export function PilotEquipmentPage({ terminalId, islandId, assetId }: {
   const load = useCallback((signal: AbortSignal) => readEquipment(terminalId, islandId, assetId, signal),
     [terminalId, islandId, assetId])
   const { state, retry } = usePilotResource(load)
+  const [savedAssetId, setSavedAssetId] = useState<string | null>(null)
   const data = state.kind === 'ready' ? state.data : null
   const asset = assetId ? data?.equipment[0] : undefined
   const missing = state.kind === 'ready' && data === null
@@ -43,7 +45,16 @@ export function PilotEquipmentPage({ terminalId, islandId, assetId }: {
     <AppLayout pilotPageTitle={title} pilotAncestors={ancestors}>
       <header className="surface mb-5 border-t-[3px] border-t-brand p-5 sm:p-7">
         {missing && <FileQuestion className="mb-4 text-muted-foreground" aria-hidden="true" />}
-        <h1 tabIndex={-1} className="text-[30px] leading-tight [overflow-wrap:anywhere] sm:text-[38px]">{title}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h1 tabIndex={-1} className="min-w-0 text-[30px] leading-tight [overflow-wrap:anywhere] sm:text-[38px]">{title}</h1>
+          {asset && canReviseEquipment(asset) && (
+            <EquipmentRevisionAction key={asset.id} terminalId={terminalId} asset={asset} onRefresh={(saved) => {
+              setSavedAssetId(saved ? asset.id : null)
+              retry()
+            }} />
+          )}
+        </div>
+        {savedAssetId === assetId && <p role="status" className="mt-2 text-sm">Ekipman bilgileri güncellendi.</p>}
         {data && !assetId && (
           <p className="mt-2 text-sm font-semibold text-heading [overflow-wrap:anywhere]">
             {data.terminal.displayName}{data.island && ` · ${data.island.displayName}`}
