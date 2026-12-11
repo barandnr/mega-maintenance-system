@@ -1,5 +1,7 @@
 # Kimlik ve erişim uygulama planı
 
+> 11 Aralık 2026 güncel durum. Gerçek A2 girişli yerel pilot ve yetkili envanter okumaları kullanımdadır. Aşağıdaki aşama kayıtları tarihsel kararlar olarak korunur. [Güncel ürün durumu](PRODUCT_ROADMAP.md)
+
 16 Kasım 2026: A1 ve PR #14 görevindeki A2 giriş/oturum kapsamı açıkça onaylandı. Bu kayıt sonraki aşamaları onaylamaz. [A1](IDENTITY_A1.md), [A2 kanıtı](AUTH_SESSION_A2.md), [mimari](AUTHENTICATION_ARCHITECTURE.md) ve [karar sicili](SECURITY_DECISION_REGISTER.md) birlikte okunur.
 
 | Aşama | Durum / beklenen sonuç | Doğrulama ve kabul kapısı |

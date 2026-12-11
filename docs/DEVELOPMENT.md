@@ -3,7 +3,7 @@
 ## Gerekli ücretsiz araçlar
 
 - Git for Windows ve VS Code.
-- .NET SDK 10.0.404. `global.json` bu sürümü seçer.
+- Başlangıç .NET SDK’sı 10.0.404. `global.json` aynı SDK ailesindeki son kurulu yamayı seçer.
 - Windows PowerShell 5.1 veya PowerShell 7.
 - Gerçek bağlantı testi için ayrı PostgreSQL 18 test veritabanı. CI kendi test
   servisini hazırlar. Yerel kurulum kullanıcı tarafından ayrıca hazırlanabilir.
@@ -25,7 +25,7 @@ dotnet --list-sdks
 $PSVersionTable.PSVersion
 ```
 
-`dotnet --version` için doğrulanan sürüm `10.0.404`'tür. PostgreSQL kurulumunuzun
+`dotnet --version` kurulu ve seçilen SDK yamasını gösterir. PostgreSQL kurulumunuzun
 `bin` klasörü PATH içindeyse `psql --version` ile istemci sürümünü görebilirsiniz.
 Sunucu ana sürümü gerçek integration testinde ayrıca denetlenir.
 
@@ -42,7 +42,7 @@ bağımlılıkların onaylı sürümlerini tekrar kullanmayı sağlar.
 ## API'yi başlatma
 
 ```powershell
-dotnet run --project src/MegaMaintenance.Api --no-launch-profile --urls http://localhost:5202
+dotnet run --project src/MegaMaintenance.Api --launch-profile http
 ```
 
 Terminali açık bırakın. İkinci bir PowerShell terminalinde kontrol edin.
@@ -61,7 +61,7 @@ Beklenen çıktı aşağıdadır.
 ```
 
 API'yi ilk terminalde `Ctrl+C` ile durdurabilirsiniz. Bu HTTP adresi yerel
-geliştirme içindir. Üretim TLS ve yayımlama yapılandırması sonraki aşamaya aittir.
+geliştirme içindir. Gerçek A2 oturumu ve envanter okumaları için [yerel HTTPS pilot rehberini](PILOT.md) izleyin.
 
 ## Unit ve integration testleri
 
@@ -70,9 +70,11 @@ dotnet test tests/MegaMaintenance.UnitTests --configuration Release
 dotnet test tests/MegaMaintenance.IntegrationTests --configuration Release
 ```
 
-Integration testleri WebApplicationFactory ile kendi test sunucusunu başlatır.
-Gerçek PostgreSQL bağlantısı için aşağıdaki ortam ayarı gerekir. Ayar eksikse
-yerelde ilgili tek test `Skipped` görünür ve gerekçesi test çıktısına yazılır.
+Birim testleri için PostgreSQL gerekmez. Entegrasyon testleri ayrı test
+sunucuları ve sentetik PostgreSQL fixture’ları kullanır. Bağlantı smoke testi,
+ortam ayarı yoksa atlanabilir. Identity ve katalog fixture’ları eksik bağlantı
+veya rol ayarında hata verir. Tam koşuda backend CI’nin PostgreSQL 18 ve
+üç ayrı test ortamı ayarını izleyin.
 
 ## PostgreSQL bağlantısı
 
@@ -114,7 +116,7 @@ migration hesabıdır: ADMIN FALSE / INHERIT FALSE / SET TRUE. Hatalı mevcut
 ```powershell
 $apiConnection = Read-Host 'Yerel gelistirme PostgreSQL baglanti dizesi' -AsSecureString
 $env:ConnectionStrings__PostgreSql = [Net.NetworkCredential]::new('', $apiConnection).Password
-dotnet run --project src/MegaMaintenance.Api --no-launch-profile --urls http://localhost:5202
+dotnet run --project src/MegaMaintenance.Api --launch-profile http
 ```
 
 Kalıcı yerel ayar için ASP.NET Core User Secrets desteği proje dosyasında
@@ -146,6 +148,20 @@ kaydı gösterir. Yanıt gövdesi `{"status":"unhealthy"}` biçimindedir.
 Remove-Item Env:MEGA_TEST_POSTGRES_CONNECTION -ErrorAction SilentlyContinue
 Remove-Item Env:ConnectionStrings__PostgreSql -ErrorAction SilentlyContinue
 ```
+
+### Veritabanı ve migration sınırları
+
+- Yerel geliştirmede ayrı veritabanı ve kısıtlı çalışma hesabı kullanın.
+  Identity geçmişini `public`, Maintenance geçmişini `maintenance`
+  şemasında tutun. Migration hesabını API’ye vermeyin.
+- [Rol ayrımı](RECORD_AUDIT_ROLE_SEPARATION_P1.md), [C2a kilitleri](AUTHORIZATION_C1_C2A_LOCK_MIGRATION_IMPLEMENTATION.md)
+  ve [C2b denetimi](AUTHORIZATION_C1_C2B_INVENTORY_READ_AUDIT_IMPLEMENTATION.md)
+  belgelerindeki önkoşul ve doğrulayıcıları hedef yapıya göre izleyin.
+  Maintenance tasarım fabrikası, betik ve model üretiminde bağlantısız hedef
+  kullanır. Hedef veritabanı, yedek ve operatör prosedürü ayrıca doğrulanır.
+- `main` üzerindeki pilot okuma kurulumu tam C1-A sınırına ve onaylı küme
+  kimliğine bağlıdır. C2a/C2b’nin işaretli test hedefini taklit etmeyin ve
+  EF geçmişine elle kayıt eklemeyin. [Pilot kurulum sırası](PILOT.md#operatör-hazırlığı)
 
 ## Coverage ve bütün kontroller
 
@@ -209,9 +225,8 @@ Paket güvenlik sorgusu çalıştırıldığı andaki NuGet verilerine dayanır.
 
 Draft PR'ın Checks bölümünde `Backend CI` işini inceleyin. PostgreSQL 18.7 testi
 CI'da zorunludur. Test/coverage kanıtları `backend-test-results` artifact'inde bir
-gün tutulur. Özel depodaki Actions kullanımı hesabın dahil edilmiş kotasına tabidir.
-Yeni çalıştırmalar öncesinde hesabın güncel kullanımını ve harcama sınırını kontrol
-edin. Teknik seçimler ve güvenlik durumu [mimari belgesinde](ARCHITECTURE.md) yer alır.
+gün tutulur. Teknik seçimler ve güvenlik durumu [mimari belgesinde](ARCHITECTURE.md)
+yer alır. Kanıt saklama ve katkı akışı için [katkı kurallarını](../CONTRIBUTING.md) izleyin.
 
 ## PR #8 yerel doğrulama kaydı
 
@@ -306,7 +321,7 @@ etkilenmeyen Windows komut girişidir.
 
 ```powershell
 Set-Location C:\MegaKB\mega-maintenance-system
-dotnet run --project src/MegaMaintenance.Api --no-launch-profile --urls http://localhost:5202
+dotnet run --project src/MegaMaintenance.Api --launch-profile http
 ```
 
 İkinci terminalde frontend'i hazırlayıp başlatın.
@@ -391,16 +406,18 @@ npm.cmd exec -- playwright install chromium
 npm.cmd run test:e2e
 ```
 
-Testler kendi frontend ve ASP.NET Core süreçlerini başlatır. Ayrı test portları
-frontend için 15173, backend için 15202'dir. Bu portlar boş olmalıdır.
-Gerçek sağlık endpoint'i Vite proxy üzerinden çağrılır. Masaüstü ve mobil
-Chromium projeleri tema kalıcılığını, pasif navigasyonu, hata/yeniden deneme
-davranışını, klavye geçişini ve mobil menüyü sınar.
+Testler frontend ve ASP.NET Core süreçlerini `e2e` ve `Testing` ayarlarıyla
+başlatır. 15173 ve 15202 test portları boş olmalıdır. Pilot ayarları ve
+veritabanı bağlantısı test süreci için yalıtılır. Gerçek sağlık ucu Vite
+proxy üzerinden çağrılır. Oturum, terminal, dolum adası ve ekipman yanıtları
+fixture üzerinden sağlanır. Gerçek HTTPS A2 doğrulaması, backend entegrasyon
+sürecinin ayrı Playwright yapılandırmasını kullanır.
 
-Playwright raporunu incelemek için aşağıdaki komutu kullanın.
+Genel Playwright raporları `artifacts/frontend-e2e/<koşu-kimliği>/report`
+altındadır. Doğru dizini seçip `frontend` terminalinde açın.
 
 ```powershell
-npm.cmd exec -- playwright show-report
+npm.cmd exec -- playwright show-report '../artifacts/frontend-e2e/<kosu-kimligi>/report'
 ```
 
 Bu doğrulamalar Chromium ile çalıştırılır. Diğer tarayıcı motorları ve üretim
@@ -408,9 +425,10 @@ barındırma ortamı ayrıca doğrulanacaktır.
 
 ### Frontend CI ve yaygın hatalar
 
-PR'ın Checks bölümündeki `Frontend CI`, temiz npm kurulumu, TypeScript, lint,
-production build, component testleri, coverage eşiği ve gerçek backend'li tarayıcı
-testlerini çalıştırır. Test raporları bir gün saklanır.
+PR’ın Checks bölümündeki `Frontend CI` temiz npm kurulumu, lint, TypeScript
+denetimini içeren üretim derlemesi, bileşen testleri ve coverage eşiğini çalıştırır.
+Chromium paketi gerçek backend sağlık ucunu da denetler. Workflow raporları
+bir gün saklar. Teşhis gerektiğinde kanıtı süre dolmadan arşivleyin.
 
 | Belirti | Kontrol |
 | --- | --- |

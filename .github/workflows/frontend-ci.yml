@@ -35,8 +35,6 @@ jobs:
           global-json-file: global.json
       - name: Clean install
         run: npm ci
-      - name: TypeScript check
-        run: npm run typecheck
       - name: Lint
         run: npm run lint
       - name: Production build
@@ -45,7 +43,7 @@ jobs:
         run: npm run test:coverage
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Browser smoke tests with real backend
+      - name: Browser smoke tests with backend health check
         run: npm run test:e2e
       - name: Publish frontend test evidence
         if: always()
@@ -54,7 +52,6 @@ jobs:
           name: frontend-test-results
           path: |
             frontend/coverage/
-            frontend/playwright-report/
-            frontend/test-results/
+            artifacts/frontend-e2e/
           retention-days: 1
           if-no-files-found: error
