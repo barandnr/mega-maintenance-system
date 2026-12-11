@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { ArrowLeft, FileQuestion } from 'lucide-react'
+import { isTerminalId } from '@/api/terminals'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { useAuth } from '@/auth/auth-context'
 import { LoginPage } from '@/auth/LoginPage'
@@ -22,13 +23,15 @@ import { FillingIslandDetailPage } from '@/terminals/FillingIslandDetailPage'
 import { FillingIslandListPage } from '@/terminals/FillingIslandListPage'
 import { EquipmentDetailPage } from '@/terminals/EquipmentDetailPage'
 import { EquipmentListPage } from '@/terminals/EquipmentListPage'
-import { TerminalDetailPage } from '@/terminals/TerminalDetailPage'
+import { PilotTerminalDetailPage, TerminalDetailPage } from '@/terminals/TerminalDetailPage'
 import { TerminalListPage } from '@/terminals/TerminalListPage'
 
 function AppRoutes() {
   const { pathname, navigate } = useRouter()
   const { session, checkingSession } = useAuth()
   const previousPath = useRef<string | null>(pathname)
+  const terminalSegment = isTerminalSubpath(pathname) ? pathname.slice(ROUTES.terminals.length + 1) : ''
+  const pilotTerminalId = isTerminalId(terminalSegment) ? terminalSegment.toLowerCase() : null
   const requiresSession =
     pathname === ROUTES.dashboard ||
     pathname === ROUTES.systemHealth ||
@@ -51,19 +54,22 @@ function AppRoutes() {
       previousPath.current = null
       return
     }
-    document.title = `${getRouteTitle(pathname, { includeTerminal: true })} | MEGA Maintenance System`
+    if (!pilotTerminalId) {
+      document.title = `${getRouteTitle(pathname, { includeTerminal: true })} | MEGA Maintenance System`
+    }
     if (previousPath.current === pathname) return
 
     previousPath.current = pathname
     document.querySelector<HTMLElement>('#main-content h1')?.focus({ preventScroll: true })
-  }, [checkingSession, pathname, redirect])
+  }, [checkingSession, pathname, pilotTerminalId, redirect])
 
   if (checkingSession) return <p role="status" className="p-6">Oturum kontrol ediliyor…</p>
   if (redirect) return null
   if (pathname === ROUTES.login) return <LoginPage />
+  if (pilotTerminalId) return <PilotTerminalDetailPage key={pilotTerminalId} id={pilotTerminalId} />
 
   return (
-    <AppLayout>
+    <AppLayout pilotPageTitle={pathname === ROUTES.terminals ? 'Terminaller' : undefined}>
       <WorkspacePage pathname={pathname} signedIn={Boolean(session)} />
     </AppLayout>
   )

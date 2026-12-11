@@ -7,10 +7,16 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(({ mode }) => {
   const environment = loadEnv(mode, process.cwd(), 'MEGA_')
-  const backend = environment.MEGA_BACKEND_URL || 'http://localhost:5202'
+  const pilotBackend = mode === 'development' ? environment.MEGA_PILOT_BACKEND_URL : undefined
+  const backend = pilotBackend || environment.MEGA_BACKEND_URL || 'http://localhost:5202'
+  const backendUrl = new URL(backend)
   const tlsPfx = process.env.MEGA_DEV_HTTPS_PFX
   const backendCa = process.env.MEGA_DEV_BACKEND_CA
-  if (new URL(backend).protocol === 'https:' && !tlsPfx) {
+  if (pilotBackend && (backendUrl.protocol !== 'https:' || !['localhost', '127.0.0.1', '[::1]'].includes(backendUrl.hostname) ||
+      backendUrl.pathname !== '/' || backendUrl.username || backendUrl.password || backendUrl.search || backendUrl.hash)) {
+    throw new Error('The pilot backend must use a local HTTPS origin.')
+  }
+  if (backendUrl.protocol === 'https:' && !tlsPfx) {
     throw new Error('An HTTPS backend requires HTTPS on the Vite development server.')
   }
 

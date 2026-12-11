@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { ArrowLeft, ArrowRight, FileQuestion, HardDrive, Layers, MapPin, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { AppLayout } from '@/layout/AppLayout'
 import { RouteLink } from '@/router/RouteLink'
 import { useRouter } from '@/router/router-context'
 import { equipmentListPath, fillingIslandListPath } from '@/router/routes'
@@ -7,6 +9,9 @@ import { getDemoEquipment } from './demo-equipment'
 import type { DemoTerminalSummary } from './demo-terminals'
 import { readTerminalFilters, terminalListHref, terminalPathWithFilters } from './terminal-filters'
 import { TerminalStatusBadge } from './TerminalStatusBadge'
+import { usePilotTerminals } from './use-pilot-terminals'
+
+const missingTerminalMessage = 'Bu adrese ait erişilebilir bir terminal bulunamadı. Listeden bir terminal seçebilirsiniz.'
 
 function BackToTerminals() {
   const { search } = useRouter()
@@ -34,6 +39,40 @@ function InventorySummary({ label, count, icon: Icon }: Readonly<{ label: string
   )
 }
 
+export function PilotTerminalDetailPage({ id }: Readonly<{ id: string }>) {
+  const { state, retry } = usePilotTerminals()
+  const terminal = state.kind === 'ready' ? state.terminals.find((candidate) => candidate.id.toLowerCase() === id) : undefined
+  const title = terminal?.displayName ?? (state.kind === 'ready' ? 'Terminal bulunamadı' : 'Terminal ayrıntıları')
+
+  useEffect(() => {
+    document.title = `${title} | MEGA Maintenance System`
+  }, [title])
+
+  return (
+    <AppLayout pilotPageTitle={title}>
+      <header className="surface mb-5 border-t-[3px] border-t-brand p-5 sm:p-7" aria-busy={state.kind === 'loading'}>
+        {state.kind === 'ready' && !terminal && <FileQuestion className="mb-4 text-muted-foreground" aria-hidden="true" />}
+        <h1 tabIndex={-1} className="text-[30px] leading-tight [overflow-wrap:anywhere] sm:text-[38px]">{title}</h1>
+        {state.kind === 'loading' && <p role="status" className="mt-2 text-sm text-muted-foreground">Terminal yükleniyor…</p>}
+        {state.kind === 'error' && (
+          <div className="mt-4">
+            <p role="alert" className="mb-3 text-sm font-semibold text-heading">Terminal yüklenemedi.</p>
+            <Button type="button" variant="outline" onClick={retry}>Yeniden dene</Button>
+          </div>
+        )}
+        {state.kind === 'ready' && !terminal && <p className="mt-2 text-sm text-muted-foreground">{missingTerminalMessage}</p>}
+        {terminal && (
+          <dl className="mt-5 border-t pt-4">
+            <dt className="mb-1 text-xs font-semibold text-muted-foreground">Terminal kimliği</dt>
+            <dd className="text-sm font-semibold text-heading [overflow-wrap:anywhere]">{terminal.id}</dd>
+          </dl>
+        )}
+      </header>
+      <BackToTerminals />
+    </AppLayout>
+  )
+}
+
 export function TerminalDetailPage({ terminal }: Readonly<{ terminal: DemoTerminalSummary | undefined }>) {
   const { search } = useRouter()
   if (!terminal) {
@@ -42,7 +81,7 @@ export function TerminalDetailPage({ terminal }: Readonly<{ terminal: DemoTermin
         <FileQuestion className="mb-4 text-muted-foreground" aria-hidden="true" />
         <h1 tabIndex={-1} className="text-2xl font-semibold">Terminal bulunamadı</h1>
         <p className="mb-5 mt-2 text-sm leading-6 text-muted-foreground">
-          Bu adrese ait bir örnek terminal kaydı yok. Listeden bir terminal seçebilirsiniz.
+          {missingTerminalMessage}
         </p>
         <BackToTerminals />
       </section>
