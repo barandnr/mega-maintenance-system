@@ -20,6 +20,7 @@ const healthFetch = vi.fn<typeof fetch>()
 const terminalFetch = vi.fn<typeof fetch>()
 const islandFetch = vi.fn<typeof fetch>()
 const equipmentFetch = vi.fn<typeof fetch>()
+const equipmentRevisionFetch = vi.fn<typeof fetch>()
 const registrationLocationsFetch = vi.fn<typeof fetch>()
 const registrationFetch = vi.fn<typeof fetch>()
 const sessionId = '00000000-0000-4000-8000-000000000001'
@@ -42,6 +43,8 @@ const assets = [
 const equipmentPath = `/terminaller/${terminalA.id}/ekipmanlar`
 const islandEquipmentPath = `/terminaller/${terminalA.id}/dolum-adalari/${islandA.id}/ekipmanlar`
 const equipmentApi = `/api/terminals/${terminalA.id}/equipment`
+const equipmentDetailHref = equipmentPath + '/' + assets[0].id
+const equipmentRevisionApi = equipmentApi + '/' + assets[0].id + '/revision'
 const registrationLocationsApi = '/api/equipment-registration/locations'
 const registrationApi = `/api/terminals/${terminalA.id}/locations/${islandA.id}/equipment`
 const allowedRegistrationLocations = [{ terminal: terminalA, location: islandA }]
@@ -62,6 +65,7 @@ beforeEach(() => {
   terminalFetch.mockReset().mockImplementation(async () => Response.json([terminalA]))
   registrationLocationsFetch.mockReset().mockImplementation(async () => Response.json([]))
   registrationFetch.mockReset().mockImplementation(async () => Response.json(registrationResult, { status: 201 }))
+  equipmentRevisionFetch.mockReset().mockImplementation(async () => new Response(null, { status: 204 }))
   islandFetch.mockReset().mockImplementation(async (request) => {
     const list = '/api/terminals/' + terminalA.id + '/filling-islands'
     const path = String(request)
@@ -101,6 +105,8 @@ beforeEach(() => {
         return registrationLocationsFetch(url, options)
       case registrationApi:
         return registrationFetch(url, options)
+      case equipmentRevisionApi:
+        return equipmentRevisionFetch(url, options)
       default:
         if (url.startsWith('/api/terminals/') && url.includes('/equipment')) return equipmentFetch(url, options)
         if (url.startsWith('/api/terminals/') && url.includes('/filling-islands')) return islandFetch(url, options)
@@ -402,6 +408,87 @@ it('opens the terminal equipment list and preserves scoped UUIDs and URL filters
   expect(await main().findByRole('searchbox', { name: 'Ekipman ara' })).toHaveValue('test-01')
   expect(equipmentFetch).toHaveBeenCalledWith(equipmentApi, expect.objectContaining({ cache: 'no-store' }))
   expect(healthFetch).not.toHaveBeenCalled()
+})
+
+it.each([
+  { canEdit: false, revision: 0, serialNumberPresence: 'Provided' },
+  { canEdit: true, serialNumberPresence: 'Provided' },
+  {},
+])('equipment revision keeps details read-only without a complete editor grant (%j)', async (grant) => {
+  seedSession()
+  window.history.replaceState(null, '', equipmentDetailHref)
+  equipmentFetch.mockImplementation(async () => Response.json({
+    terminal: terminalA, island: null, equipment: [{ ...assets[0], ...grant }],
+  }))
+  await renderApp()
+  expect(await screen.findByRole('heading', { name: 'Pilot Pompa', level: 1 })).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Düzenle' })).not.toBeInTheDocument()
+  expect(equipmentRevisionFetch).not.toHaveBeenCalled()
+})
+
+it('equipment revision sends the authorized version and displays the refreshed details after commit', async () => {
+  seedSession()
+  window.history.replaceState(null, '', equipmentDetailHref)
+  let committed = false
+  equipmentFetch.mockImplementation(async () => Response.json({
+    terminal: terminalA, island: null,
+    equipment: [{
+      ...assets[0], canEdit: true,
+      ...(committed
+        ? { revision: 1, displayName: 'Düzeltilen Pompa', serialNumber: null, serialNumberPresence: 'Absent' }
+        : { revision: 0, serialNumberPresence: 'Provided' }),
+    }],
+  }))
+  equipmentRevisionFetch.mockImplementation(async () => {
+    committed = true
+    return new Response(null, { status: 204 })
+  })
+  await renderApp()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Düzenle' }))
+  const form = within(screen.getByRole('dialog', { name: 'Ekipmanı düzenle' }))
+  expect(form.getByLabelText('Üretici')).toHaveValue(assets[0].manufacturer)
+  expect(form.getByLabelText('Seri numarası')).toHaveValue(assets[0].serialNumber)
+  await user.clear(form.getByLabelText('Ekipman adı'))
+  await user.type(form.getByLabelText('Ekipman adı'), 'Düzeltilen Pompa')
+  await user.selectOptions(form.getByLabelText('Seri numarası durumu'), 'Absent')
+  expect(form.queryByLabelText('Seri numarası')).not.toBeInTheDocument()
+  await user.click(form.getByRole('button', { name: 'Kaydet' }))
+
+  expect(await screen.findByRole('heading', { name: 'Düzeltilen Pompa', level: 1 })).toBeVisible()
+  expect(screen.getByText('Ekipman bilgileri güncellendi.')).toBeVisible()
+  expect(window.location.pathname).toBe(equipmentDetailHref)
+  const options = equipmentRevisionFetch.mock.calls[0]?.[1]
+  expect(options?.method).toBe('PUT')
+  expect(new Headers(options?.headers).get('X-CSRF-TOKEN')).toBe('test-csrf')
+  expect(JSON.parse(String(options?.body))).toEqual({
+    expectedRevision: 0, displayName: 'Düzeltilen Pompa', manufacturer: assets[0].manufacturer,
+    model: assets[0].model, serialNumber: null, serialNumberPresence: 'Absent',
+  })
+})
+
+it('equipment revision requires refreshing the detail before resubmitting a stale version', async () => {
+  seedSession()
+  window.history.replaceState(null, '', equipmentDetailHref)
+  let currentName = 'Pilot Pompa'
+  equipmentFetch.mockImplementation(async () => Response.json({
+    terminal: terminalA, island: null,
+    equipment: [{ ...assets[0], displayName: currentName, revision: 3, canEdit: true, serialNumberPresence: 'Provided' }],
+  }))
+  equipmentRevisionFetch.mockImplementation(async () => {
+    currentName = 'Başka oturumda güncellenen pompa'
+    return new Response(null, { status: 409 })
+  })
+  await renderApp()
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Düzenle' }))
+  const form = within(screen.getByRole('dialog', { name: 'Ekipmanı düzenle' }))
+  await user.click(form.getByRole('button', { name: 'Kaydet' }))
+  expect(await form.findByRole('alert')).toHaveTextContent('Ekipman bilgileri başka bir oturumda değişti.')
+  expect(form.getByRole('button', { name: 'Kaydet' })).toBeDisabled()
+  await user.click(form.getByRole('button', { name: 'Güncel bilgileri yükle' }))
+  expect(await screen.findByRole('heading', { name: currentName, level: 1 })).toBeVisible()
+  expect(equipmentRevisionFetch).toHaveBeenCalledTimes(1)
 })
 
 it('shows only the selected island’s authorized equipment and keeps its return link', async () => {

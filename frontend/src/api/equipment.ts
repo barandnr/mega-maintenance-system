@@ -1,18 +1,56 @@
+import { requestAntiforgeryToken } from './auth'
 import { isPilotTerminal, type PilotTerminal } from './terminals'
 
-export interface EquipmentRecord {
-  readonly id: string
+export type SerialNumberPresence = 'Unknown' | 'Provided' | 'Absent'
+
+export interface EquipmentMetadata {
   readonly displayName: string
   readonly manufacturer: string | null
   readonly model: string | null
   readonly serialNumber: string | null
+  readonly serialNumberPresence: SerialNumberPresence
+}
+
+export interface EquipmentRecord extends Omit<EquipmentMetadata, 'serialNumberPresence'> {
+  readonly id: string
   readonly location: PilotTerminal & { readonly isFillingIsland: boolean }
+  readonly revision?: number
+  readonly canEdit?: boolean
+  readonly serialNumberPresence?: SerialNumberPresence
 }
 
 export interface EquipmentResponse {
   readonly terminal: PilotTerminal
   readonly island: PilotTerminal | null
   readonly equipment: readonly EquipmentRecord[]
+}
+
+export type RevisableEquipment = EquipmentRecord & { revision: number; serialNumberPresence: SerialNumberPresence }
+
+export function canReviseEquipment(asset: EquipmentRecord): asset is RevisableEquipment {
+  return asset.canEdit === true && typeof asset.revision === 'number' &&
+    Number.isSafeInteger(asset.revision) && asset.revision >= 0 &&
+    (asset.serialNumberPresence === 'Unknown' || asset.serialNumberPresence === 'Provided' ||
+      asset.serialNumberPresence === 'Absent')
+}
+
+export class EquipmentRevisionError extends Error {
+  constructor(readonly status: number) {
+    super(`Equipment revision failed (${status})`)
+  }
+}
+
+export async function reviseEquipment(terminalId: string, assetId: string, expectedRevision: number,
+  values: EquipmentMetadata, signal: AbortSignal): Promise<void> {
+  const requestToken = await requestAntiforgeryToken(signal)
+  const response = await fetch(`/api/terminals/${terminalId}/equipment/${assetId}/revision`, {
+    method: 'PUT',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': requestToken },
+    body: JSON.stringify({ expectedRevision, ...values }),
+    signal,
+  })
+  if (response.status !== 204) throw new EquipmentRevisionError(response.status)
 }
 
 function nullableText(value: unknown): value is string | null {
